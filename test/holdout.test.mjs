@@ -168,13 +168,17 @@ test('holdout: a copy that cannot be removed is reported, and the result still a
   const { base, check } = setup(t, { checks: [{ name: 'server', command: [NODE, '-e', stays], timeoutMs: 500 }] });
   const pidFile = path.join(base, 'holder.pid');
   process.env.HOLDER_PID_FILE = pidFile;
-  t.after(() => {
+  try {
+    const { code, stdout, stderr } = check();
+    assert.deepEqual([code, JSON.parse(stdout)], [1, { status: 'failed' }]);
+    assert.match(stderr, /Delete it: /);
+  } finally {
     delete process.env.HOLDER_PID_FILE;
     if (fs.existsSync(pidFile)) {
-      try { process.kill(Number(fs.readFileSync(pidFile, 'utf8'))); } catch { /* already gone */ }
+      const pid = Number(fs.readFileSync(pidFile, 'utf8').trim());
+      if (pid > 0) {
+        try { process.kill(pid); } catch { /* already gone */ }
+      }
     }
-  });
-  const { code, stdout, stderr } = check();
-  assert.deepEqual([code, JSON.parse(stdout)], [1, { status: 'failed' }]);
-  assert.match(stderr, /Delete it: /);
+  }
 });
