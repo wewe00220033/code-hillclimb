@@ -19,17 +19,17 @@ const TEXT = {
     close: 'إغلاق',
     brand_sub: 'مراقب محلي · 127.0.0.1',
     kpis: 'أرقام سريعة',
-    kpi_total: 'الإجمالي',
+    kpi_total: 'إجمالي التشغيلات',
     kpi_passed: 'الناجح',
     kpi_warn: 'تنبيهات',
     kpi_failed: 'فشل سابق',
     kpi_speed: 'متوسط السرعة',
-    kpi_speed_sub: 'لكل مرحلة منتهية',
+    kpi_speed_sub: 'لكل تشغيل منتهي',
     kpi_last: 'آخر تحديث',
     kpi_open_zero: '0 مفتوح الآن',
     kpi_open_some: 'مفتوح الآن',
     kpi_warn_note: 'تحتاج نظرة',
-    kpi_pass_note: 'مراحل سليمة',
+    kpi_pass_note: 'تشغيل سليم',
     tabs: 'الأقسام',
     tab_flow: 'المسار الحي',
     tab_gate: 'الاختبارات والبوابة',
@@ -127,7 +127,7 @@ const TEXT = {
     latency_hint: 'آخر 40 تشغيل بمقياس جذري يوضّح الأزمنة الصغيرة والكبيرة',
     latency_label: 'رسم أعمدة لزمن آخر التشغيلات. نفس الأرقام في جدول السجل.',
     latency_empty: 'مفيش أزمنة تطابق الفلتر.',
-    latency_dir: '← الأحدث',
+    latency_dir: 'الأقدم → الأحدث',
     latency_scale_note: 'مقياس جذري (sqrt)',
     stat_min: 'الأسرع',
     stat_p50: 'الوسيط',
@@ -136,6 +136,7 @@ const TEXT = {
     matrix_title: 'شبكة حالات الحافة',
     matrix_hint: 'آخر نتيجة وزمن لكل حالة',
     matrix_scale: 'أسرع ← أبطأ',
+    matrix_prior_fail: 'فشلت سابقاً واتصلحت',
     matrix_case: 'الحالة',
     matrix_empty: 'مفيش نتايج matrix تطابق الفلتر.',
     log_title: 'سجل التشغيلات',
@@ -180,17 +181,17 @@ const TEXT = {
     close: 'Close',
     brand_sub: 'Local verifier · 127.0.0.1',
     kpis: 'Key numbers',
-    kpi_total: 'Total',
+    kpi_total: 'Total runs',
     kpi_passed: 'Passed',
     kpi_warn: 'Warnings',
     kpi_failed: 'Failed earlier',
     kpi_speed: 'Average time',
-    kpi_speed_sub: 'Per finished stage',
+    kpi_speed_sub: 'Per finished run',
     kpi_last: 'Updated',
     kpi_open_zero: '0 open now',
     kpi_open_some: 'open now',
     kpi_warn_note: 'Need a look',
-    kpi_pass_note: 'Clean stages',
+    kpi_pass_note: 'Clean runs',
     tabs: 'Sections',
     tab_flow: 'Live workflow',
     tab_gate: 'Gate and failures',
@@ -288,7 +289,7 @@ const TEXT = {
     latency_hint: 'Last 40 runs on a square-root scale so fast & slow runs stay legible',
     latency_label: 'Bar chart of how long the latest runs took. The log table has the same numbers.',
     latency_empty: 'No timed runs match the filter.',
-    latency_dir: 'Latest →',
+    latency_dir: 'Oldest → Latest',
     latency_scale_note: 'sqrt scale',
     stat_min: 'Min',
     stat_p50: 'p50',
@@ -297,6 +298,7 @@ const TEXT = {
     matrix_title: 'Edge cases',
     matrix_hint: 'Latest result & timing per case',
     matrix_scale: 'Faster → Slower',
+    matrix_prior_fail: 'Crashed earlier, now fixed',
     matrix_case: 'Case',
     matrix_empty: 'No matrix results match the filter.',
     log_title: 'Run log',
@@ -435,7 +437,8 @@ function statusWords({ status, decision }) {
 
 function duration(ms) {
   if (!Number.isFinite(ms)) return '—';
-  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
+  const [second, millisecond] = isRtl() ? ['ث', 'م.ث'] : ['s', 'ms'];
+  return ms < 1000 ? `${Math.round(ms)} ${millisecond}` : `${(ms / 1000).toFixed(1)} ${second}`;
 }
 
 function clock(at) {
@@ -640,16 +643,16 @@ function buildPipeline() {
 function placeStages(width) {
   if (width >= WIDE_PIPELINE) {
     const slot = width / PIPELINE.length;
-    const points = PIPELINE.map((_, index) => ({ x: slot * (index + 0.5), y: index % 2 ? 202 : 76 }));
-    return { mode: 'wave', points, height: 282, nodeWidth: Math.min(126, slot - 12), bend: { x: 0.5, y: 0 } };
+    const points = PIPELINE.map((_, index) => ({ x: slot * (index + 0.5), y: index % 2 ? 168 : 64 }));
+    return { mode: 'wave', points, height: 234, nodeWidth: Math.min(126, slot - 10), bend: { x: 0.55, y: 0 } };
   }
   if (width < MOBILE_PIPELINE) {
-    const rowH = 60;
+    const rowH = 51;
     return { mode: 'mobile', points: [], height: PIPELINE.length * rowH, nodeWidth: width, bend: { x: 0, y: 0.5 } };
   }
   const shift = Math.min(96, width / 2 - 84);
-  const points = PIPELINE.map((_, index) => ({ x: width / 2 + (index % 2 ? shift : -shift), y: 66 + index * 124 }));
-  return { mode: 'zigzag', points, height: 132 + (PIPELINE.length - 1) * 124, nodeWidth: 146, bend: { x: 0, y: 0.5 } };
+  const points = PIPELINE.map((_, index) => ({ x: width / 2 + (index % 2 ? shift : -shift), y: 60 + index * 114 }));
+  return { mode: 'zigzag', points, height: 120 + (PIPELINE.length - 1) * 114, nodeWidth: 146, bend: { x: 0, y: 0.5 } };
 }
 
 function curve(from, to, bend) {
@@ -678,10 +681,10 @@ function layoutPipeline() {
     PIPELINE.forEach(({ id }, index) => {
       const node = byId(`node-${id}`);
       node.style.left = '0';
-      node.style.top = `${index * 60}px`;
+      node.style.top = `${index * 51}px`;
       if (index) {
-        const x = isRtl() ? width - 25 : 25;
-        const d = `M ${x} ${(index - 1) * 60 + 50} L ${x} ${index * 60 + 2}`;
+        const x = isRtl() ? width - 22 : 22;
+        const d = `M ${x} ${(index - 1) * 51 + 44} L ${x} ${index * 51 + 2}`;
         byId(`wire-${id}`).querySelectorAll('path').forEach(p => {
           p.setAttribute('d', d);
           p.removeAttribute('marker-end');
@@ -765,7 +768,11 @@ function failureBox(checks, resolved = false) {
   if (!failed.length) return null;
   const parts = failed.flatMap(check => [
     el('h3', { dir: 'auto' }, String(check.name)),
-    ...check.failureLines.map(line => el('pre', { dir: 'ltr' }, String(line))),
+    ...check.failureLines.map(line => {
+      const text = String(line);
+      const cls = /AssertionError|Error:|Exception|FAILED/i.test(text) ? 'fail-key' : null;
+      return el('pre', { dir: 'ltr', class: cls }, text);
+    }),
   ]);
   const head = el('div', { class: 'why-head' },
     el('h2', {}, resolved ? t('why_resolved_title') : t('why_title')),
@@ -788,9 +795,11 @@ function facts(event) {
 }
 
 function history(events) {
-  if (events.length < 2) return null;
-  const rows = events.slice(-SHOWN_HISTORY - 1, -1).reverse()
-    .map(event => el('li', {}, statusPill(event), el('time', { datetime: String(event.at) }, clock(event.at))));
+  // Exclude stale 'running' start markers from past completed attempts so history never says "Running now".
+  const past = events.slice(0, -1).filter(event => event.status !== 'running');
+  if (!past.length) return null;
+  const rows = past.slice(-SHOWN_HISTORY).reverse()
+    .map(event => el('li', {}, statusPill(event), el('time', { datetime: String(event.at), dir: 'ltr' }, clock(event.at))));
   return el('div', {}, el('h3', {}, t('history_title')), el('ol', { class: 'activity' }, ...rows));
 }
 
@@ -952,7 +961,7 @@ function renderLatency(rows) {
     el('span', { class: 'mini-stat', 'data-tone': fails ? 'bad' : 'idle' }, t('stat_fails'), el('b', {}, String(fails))),
   );
 
-  const [width, height, axis, foot, top] = [Math.max(260, box.clientWidth), 212, 62, 26, 16];
+  const [width, height, axis, foot, top] = [Math.max(260, box.clientWidth), 178, 62, 24, 18];
   const limit = roundUp(Math.max(100, ...timed.map(row => row.ms)));
   const maxRoot = Math.sqrt(limit);
   // Square-root scale makes 40ms edge-case runs visually distinct beside 1.5s spikes.
@@ -964,29 +973,34 @@ function renderLatency(rows) {
   const ticks = [...new Set(rawTicks)];
   const grid = ticks.flatMap((value, idx) => [
     svg('line', { class: idx === 0 ? 'axis-line' : '', x1: mirror(axis, 0), x2: mirror(width, 0), y1: yOf(value), y2: yOf(value) }),
-    svg('text', { x: mirror(axis - 10, 0), y: yOf(value) + 4, 'text-anchor': isRtl() ? 'start' : 'end', direction: 'ltr' }, duration(value)),
+    svg('text', { x: isRtl() ? width - 4 : axis - 10, y: yOf(value) + 4, 'text-anchor': isRtl() ? 'start' : 'end' }, duration(value)),
   ]);
 
   const xTicks = [];
-  const step = Math.max(1, Math.ceil(timed.length / 5));
-  for (let i = 0; i < timed.length; i += step) {
+  const lastIdx = timed.length - 1;
+  const tickSet = new Set([0, Math.round(lastIdx / 3), Math.round((lastIdx * 2) / 3), lastIdx]);
+  for (const i of [...tickSet].sort((a, b) => a - b)) {
     const cx = mirror(axis + i * band + band / 2, 0);
-    xTicks.push(svg('text', { x: cx, y: height - 8, 'text-anchor': 'middle', direction: 'ltr' }, `#${i + 1}`));
+    xTicks.push(svg('text', { x: cx, y: height - 6, 'text-anchor': 'middle', direction: 'ltr' }, `#${i + 1}`));
   }
 
   const bars = timed.map((row, index) => {
     const x = mirror(axis + index * band, band);
     const barW = Math.max(4, band - 2);
-    const minH = 10;
+    const minH = 9;
     const rawY = yOf(row.ms);
     const y = Math.min(rawY, height - foot - minH);
     const fresh = String(row.at) > newestBar ? ' fresh' : '';
     const dot = row.status === 'fail'
-      ? svg('circle', { class: 'fail-dot', cx: x + 1 + barW / 2, cy: Math.max(6, y - 6), r: 3 })
+      ? svg('circle', { class: 'fail-dot', cx: x + 1 + barW / 2, cy: Math.max(6, y - 5), r: 2.8 })
+      : null;
+    const peak = row.ms >= 400
+      ? svg('text', { class: 'bar-val', x: x + 1 + barW / 2, y: Math.max(11, y - (dot ? 10 : 4)), 'text-anchor': 'middle' }, duration(row.ms))
       : null;
     const group = svg('g', { 'data-tone': lookOf(OUTCOMES, row.status)[0] },
       svg('path', { class: `bar${fresh}`, d: columnPath(x + 1, y, barW, height - foot - y) }),
       dot,
+      peak,
       svg('rect', { class: 'hit', x, y: 0, width: band, height: height - foot }));
     return withTooltip(group, duration(row.ms), `#${index + 1} · ${row.tool}: ${row.target}`, `${word('outcome', row.status)}, ${clock(row.at)}`);
   });
@@ -1015,19 +1029,33 @@ function renderMatrix(rows) {
   const specs = [...latest].slice(-SHOWN_SPECS);
   if (specs.length === 1) {
     const [specName, cases] = specs[0];
-    const maxMs = Math.max(1, ...[...cases.values()].map(r => (Number.isFinite(r.ms) ? r.ms : 0)));
+    const times = [...cases.values()].map(r => (Number.isFinite(r.ms) ? r.ms : 0));
+    const minMs = Math.min(...times);
+    const maxMs = Math.max(minMs + 1, ...times);
+    const priorFails = new Set(rows.filter(r => r.tool === 'matrix' && r.status === 'fail').map(r => r.target));
+    const speedColor = (status, ratio) => {
+      if (status === 'fail') return '#f43f5e';
+      if (status === 'warn' || ratio > 0.78) return '#f59e0b';
+      if (ratio > 0.45) return '#2dd4bf';
+      return '#10b981';
+    };
     const tiles = [...cases.entries()].map(([name, row]) => {
       const [tone, sign] = lookOf(OUTCOMES, row.status);
-      const pct = Math.max(18, (row.ms / maxMs) * 100);
+      const ratio = (row.ms - minMs) / (maxMs - minMs);
+      const pct = Math.max(18, Math.min(100, 18 + ratio * 82));
+      const wasFailed = row.status !== 'fail' && priorFails.has(`${specName}#${name}`);
+      const color = speedColor(row.status, ratio);
       return withTooltip(
-        el('div', { class: 'case-tile', 'data-tone': tone },
-          el('div', { class: 'case-tile-head' }, el('code', { dir: 'ltr' }, name), el('span', { class: 'case-ms' }, `${sign} ${duration(row.ms)}`)),
+        el('div', { class: 'case-tile', 'data-tone': tone, style: `--case-color:${color}` },
+          el('div', { class: 'case-tile-head' },
+            el('code', { dir: 'ltr' }, name),
+            el('span', { class: 'case-ms' }, wasFailed ? el('span', { class: 'case-prior-flag', title: t('matrix_prior_fail') }, '↺ ') : null, `${sign} ${duration(row.ms)}`)),
           el('div', { class: 'case-meter', 'aria-hidden': 'true' }, el('i', { style: `width:${pct}%` }))),
-        duration(row.ms), `${specName} · ${name}`, word('outcome', row.status), row.summary,
+        duration(row.ms), `${specName} · ${name}`, wasFailed ? t('matrix_prior_fail') : word('outcome', row.status), row.summary,
       );
     });
     byId('matrix').replaceChildren(
-      el('p', { class: 'soft', style: 'margin-bottom:8px' }, el('code', { dir: 'ltr' }, specName)),
+      el('p', { class: 'soft', style: 'margin-bottom:6px' }, el('code', { dir: 'ltr' }, specName)),
       el('div', { class: 'case-grid' }, ...tiles),
     );
     return;
@@ -1052,7 +1080,7 @@ function renderLog(rows) {
   }
   const columns = ['time', 'tool', 'target', 'status', 'ms', 'summary'];
   const body = rows.slice(-SHOWN_LOG_ROWS).reverse().map(row => el('tr', {},
-    el('td', { class: 'number' }, clock(row.at)),
+    el('td', { class: 'number', dir: 'ltr' }, clock(row.at)),
     el('td', {}, String(row.tool)),
     el('td', { class: 'wide', dir: 'auto' }, String(row.target)),
     el('td', {}, outcomePill(row.status)),

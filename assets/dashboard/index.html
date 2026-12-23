@@ -31,18 +31,19 @@
   </header>
 
   <main>
-    <section id="hero" class="hero" aria-live="polite"></section>
-
-    <section class="kpis" data-t-label="kpis">
-      <div class="kpi kpi--total">
-        <div class="kpi-top"><span data-t="kpi_total"></span><strong id="kpi-total">0</strong></div>
-        <div id="kpi-bar" class="kpi-bar" aria-hidden="true"></div>
-        <small id="kpi-total-sub" class="kpi-sub"></small>
+    <section class="command-strip">
+      <div id="hero" class="hero" aria-live="polite"></div>
+      <div class="kpis" data-t-label="kpis">
+        <div class="kpi kpi--total">
+          <div class="kpi-top"><span data-t="kpi_total"></span><strong id="kpi-total">0</strong></div>
+          <div id="kpi-bar" class="kpi-bar" aria-hidden="true"></div>
+          <small id="kpi-total-sub" class="kpi-sub"></small>
+        </div>
+        <div class="kpi" data-tone="ok"><span data-t="kpi_passed"></span><strong id="kpi-passed">0</strong><small id="kpi-passed-sub" class="kpi-sub"></small></div>
+        <div class="kpi" data-tone="warn"><span data-t="kpi_warn"></span><strong id="kpi-warn">0</strong><small id="kpi-warn-sub" class="kpi-sub"></small></div>
+        <div class="kpi" data-tone="bad"><span data-t="kpi_failed"></span><strong id="kpi-failed">0</strong><small id="kpi-failed-sub" class="kpi-sub"></small></div>
+        <div class="kpi" data-tone="run"><span data-t="kpi_speed"></span><strong id="kpi-speed">—</strong><small class="kpi-sub" data-t="kpi_speed_sub"></small></div>
       </div>
-      <div class="kpi" data-tone="ok"><span data-t="kpi_passed"></span><strong id="kpi-passed">0</strong><small id="kpi-passed-sub" class="kpi-sub"></small></div>
-      <div class="kpi" data-tone="warn"><span data-t="kpi_warn"></span><strong id="kpi-warn">0</strong><small id="kpi-warn-sub" class="kpi-sub"></small></div>
-      <div class="kpi" data-tone="bad"><span data-t="kpi_failed"></span><strong id="kpi-failed">0</strong><small id="kpi-failed-sub" class="kpi-sub"></small></div>
-      <div class="kpi" data-tone="run"><span data-t="kpi_speed"></span><strong id="kpi-speed">—</strong><small class="kpi-sub" data-t="kpi_speed_sub"></small></div>
     </section>
 
     <div class="tabs" role="tablist" data-t-label="tabs">
