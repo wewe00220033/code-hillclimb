@@ -245,6 +245,6 @@ await runCli(import.meta.url, 'adapters.mjs', {
       timeoutMs: wholeNumber(values['timeout-ms'], '--timeout-ms'),
     });
     printJson(result);
-    return result.exitCode ?? 1;
+    return result.timedOut || result.error ? 1 : result.exitCode ?? 1;
   },
 });

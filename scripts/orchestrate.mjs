@@ -14,12 +14,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { listAdapters } from './adapters.mjs';
-import { CliError, printJson, readJson, requireChoice, requirePositionals, runCli } from './lib/cli.mjs';
-import { findCouncil, findDebate, findGraph, findOnPath, findSkillFile } from './lib/tools.mjs';
+import { CliError, parseJson, printJson, readJson, requireChoice, requirePositionals, runCli } from './lib/cli.mjs';
+import { findCouncil, findDebate, findGraph, findOnPath, findSkillFile, resolveProgram } from './lib/tools.mjs';
 
 export { findCouncil };
 
-const WORKBENCH = ['logger', 'repeater', 'comparer', 'matrix', 'adapters', 'subagents'];
+const WORKBENCH = ['logger', 'repeater', 'comparer', 'matrix', 'adapters', 'subagents', 'evidence'];
 const JUDGES = 3;
 const MAX_COUNCIL_ROUNDS = 3;
 // A debate has a main pass, a challenge and a final call. A climb scores the baseline twice,
@@ -39,6 +39,8 @@ const GUARDS = { code: 'clean-code-guard', test: 'test-guard', docs: 'docs-guard
 export function kindOf(file) {
   const normal = file.replaceAll('\\', '/').toLowerCase();
   if (/(^|\/)(tests?|__tests__|spec)\/|[._-](test|spec)\.[a-z]+$|(^|\/)test_[^/]+$/.test(normal)) return 'test';
+  // These end in .txt, but a change to them changes what gets installed or built.
+  if (/(^|\/)(requirements|constraints|cmakelists)[^/]*\.txt$/.test(normal)) return 'code';
   return /\.(md|mdx|rst|adoc|txt)$/.test(normal) ? 'docs' : 'code';
 }
 
@@ -60,6 +62,16 @@ function chooseMode({ kinds, risk, budget, hasTests, hasDebate, hasCouncil }) {
   return localMode(hasTests);
 }
 
+/** What the chosen mode cannot do, so that a lighter mode is never a silent surprise. */
+function routeWarnings({ kinds, risk, budget, hasTests, hasCouncil }) {
+  if (risk !== 'high') return [];
+  if (!hasTests) return ['High risk without tests: no mode can prove this change works.'];
+  const missesClimb = budget === 'deep' && !hasCouncil && kinds.some(kind => kind !== 'docs');
+  return missesClimb
+    ? ['This risk and budget fit full-climb, which needs a council. Run "council.mjs judges" (council-path finds it), and if judges are ready, route again with --has-council.']
+    : [];
+}
+
 export function route({ changed, risk = 'medium', budget = 'standard', hasTests = false, hasDebate = false, hasCouncil = false }) {
   if (!changed?.length) throw new CliError('--changed needs at least one file');
   requireChoice(risk, ['low', 'medium', 'high'], '--risk');
@@ -69,7 +81,7 @@ export function route({ changed, risk = 'medium', budget = 'standard', hasTests 
   const skills = kinds.map(kind => GUARDS[kind]);
   if (mode === 'debate') skills.push('debate-review');
   if (['council-review', 'full-climb'].includes(mode)) skills.push('design-hillclimb');
-  const warnings = risk === 'high' && !hasTests ? ['High risk without tests: no mode can prove this change works.'] : [];
+  const warnings = routeWarnings({ kinds, risk, budget, hasTests, hasCouncil });
   return { mode, skills, reason, gateFirst: hasTests && mode !== 'guard-only', estimatedModelCalls: MODEL_CALLS[mode], warnings };
 }
 
@@ -102,10 +114,26 @@ export function prepareSwap(councilDir, round) {
 
 function probe(file, versionArg) {
   if (!file) return { ready: false, detail: 'not found' };
-  // Windows runs .cmd files only through a shell. The path was found on this machine, not typed by a user.
-  const result = spawnSync(`"${file}" ${versionArg}`, { encoding: 'utf8', shell: true, timeout: 20_000, windowsHide: true });
+  let program;
+  try {
+    program = resolveProgram(file);
+  } catch (error) {
+    if (error instanceof CliError) return { ready: false, detail: error.message, path: file };
+    throw error;
+  }
+  const result = spawnSync(program.file, [...program.prefix, versionArg], { encoding: 'utf8', timeout: 20_000, windowsHide: true });
   const firstLine = `${result.stdout ?? ''}${result.stderr ?? ''}`.trim().split(/\r?\n/)[0];
   return { ready: result.status === 0, detail: result.error?.message ?? (firstLine || `no output, exit code ${result.status}`), path: file };
+}
+
+/** The configured lanes, or null when another skill printed something else. One bad tool must not break the whole status. */
+function readLanes(output) {
+  try {
+    return parseJson(output, 'lanes')?.lanes ?? {};
+  } catch (error) {
+    if (error instanceof CliError) return null;
+    throw error;
+  }
 }
 
 function debateStatus() {
@@ -114,7 +142,8 @@ function debateStatus() {
   if (!script || !config) return { ready: false, detail: `${script ? 'delegate-setup' : 'debate-review'} is not installed` };
   const result = spawnSync(process.execPath, [config, 'load', '--cwd', process.cwd()], { encoding: 'utf8', timeout: 20_000, windowsHide: true });
   if (result.status !== 0) return { ready: false, detail: `could not read the lanes: ${result.error?.message ?? result.stderr.trim()}` };
-  const lanes = JSON.parse(result.stdout).lanes ?? {};
+  const lanes = readLanes(result.stdout);
+  if (!lanes) return { ready: false, detail: 'could not read the lanes: delegate-setup did not answer with JSON' };
   const missing = DEBATE_LANES.filter(lane => !Object.hasOwn(lanes, lane));
   return { ready: !missing.length, detail: missing.length ? `installed, but missing lanes: ${missing.join(', ')}` : 'lanes configured', path: script };
 }

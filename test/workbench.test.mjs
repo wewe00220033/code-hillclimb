@@ -7,6 +7,7 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { compare } from '../scripts/comparer.mjs';
+import { runProcess } from '../scripts/lib/process.mjs';
 import { containsSecret, redactText, redactValue } from '../scripts/lib/redact.mjs';
 import { requireAllowedUrl } from '../scripts/lib/target.mjs';
 import { resolveProgram } from '../scripts/lib/tools.mjs';
@@ -81,6 +82,24 @@ test('redact: masks by field name inside nested values', () => {
   });
   assert.equal(containsSecret(FAKE_TOKEN), true);
   assert.equal(containsSecret('an ordinary sentence'), false);
+});
+
+test('redact: knows the token formats of common services', () => {
+  const filler = 'a'.repeat(40);
+  const tokens = [`glpat-${filler}`, `npm_${filler.slice(4)}`, `hf_${filler}`, `sk_live_${filler}`, `AIza${filler.slice(5)}`, `eyJ${filler}.eyJ${filler}.${filler}`];
+  for (const token of tokens) assert.equal(redactText(`x ${token} y`), 'x [REDACTED] y');
+});
+
+// ---------- process and files ----------
+
+test('process: a very large timeout does not fire at once', async () => {
+  const result = await runProcess([NODE, '--version'], { timeoutMs: 3_000_000_000 });
+  assert.deepEqual([result.exitCode, result.timedOut], [0, false]);
+});
+
+test('files: a folder in place of a file is a clear error', t => {
+  const dir = tempDir(t);
+  assert.throws(() => compare(dir, dir), /is not a file/);
 });
 
 // ---------- logger ----------
@@ -403,6 +422,17 @@ test('subagents plan: picks roles from the files', () => {
   assert.throws(() => plan({ changed: [] }), /--changed/);
 });
 
+test('subagents plan: names that suggest risky behaviour bring the security and boundary roles', () => {
+  const needsBoth = file => {
+    const { roles } = plan({ changed: [file, 'README.md'], risk: 'medium' });
+    return roles.includes('security-auditor') && roles.includes('boundary-auditor');
+  };
+  for (const file of ['scripts/repeater.mjs', 'scripts\\lib\\process.mjs', 'web/useAuth.ts', 'web/httpClient.js', 'lib/authorize.js', 'lib/sql-builder.ts']) {
+    assert.ok(needsBoth(file), file);
+  }
+  for (const file of ['web/button.tsx', 'web/author.tsx', 'web/jquery.js', 'web/executive-summary.tsx']) assert.ok(!needsBoth(file), file);
+});
+
 test('subagents build-briefs: isolated, complete briefs that never overwrite', t => {
   const dir = tempDir(t);
   const lessonsFile = path.join(dir, 'lessons.jsonl');
@@ -449,6 +479,24 @@ test('subagents merge: consensus, unverified findings and severity order', t => 
   assert.equal(mergeVerdicts(verdicts).findings[0].verification, 'quoted');
 });
 
+test('subagents merge: a common quote far from its line stays unverified, and an absent reply is a gap', t => {
+  const dir = tempDir(t);
+  const project = path.join(dir, 'project');
+  save(project, 'a.py', `return x\n${'pass\n'.repeat(40)}`);
+  const verdicts = path.join(dir, 'verdicts');
+  save(verdicts, 'wiring-auditor.json', { status: 'complete', findings: [
+    { severity: 'high', title: 'near', file: 'a.py', line: 3, evidence: 'return x' },
+    { severity: 'low', title: 'far', file: 'a.py', line: 30, evidence: 'return x' },
+  ] });
+  const { findings } = mergeVerdicts(verdicts, { projectDir: project });
+  assert.deepEqual(findings.map(item => item.verification), ['quote-found', 'unverified']);
+  assert.match(findings[1].doubt, /not near line 30/);
+  assert.equal(cli('subagents', 'merge', verdicts, '--expect', 'wiring-auditor').code, 0);
+  const gap = cli('subagents', 'merge', verdicts, '--expect', 'wiring-auditor,test-auditor');
+  assert.equal(gap.code, 1);
+  assert.deepEqual(JSON.parse(gap.stdout).agents.map(agent => agent.status), ['complete', 'missing']);
+});
+
 test('subagents merge: a refused or unreadable reply is a gap, not a pass', t => {
   const dir = tempDir(t);
   save(dir, 'docs-auditor.json', { status: 'complete', findings: [] });
@@ -468,7 +516,7 @@ test('orchestrate workbench: shows tools, modules and adapters together', () => 
   assert.equal(code, 0, stderr);
   const { tools, modules, adapters } = JSON.parse(stdout);
   assert.ok(tools.node.ready);
-  assert.deepEqual(Object.keys(modules), ['logger', 'repeater', 'comparer', 'matrix', 'adapters', 'subagents']);
+  assert.deepEqual(Object.keys(modules), ['logger', 'repeater', 'comparer', 'matrix', 'adapters', 'subagents', 'evidence']);
   assert.ok(Object.values(modules).every(module => module.ready));
   assert.ok(adapters.gitleaks);
 });

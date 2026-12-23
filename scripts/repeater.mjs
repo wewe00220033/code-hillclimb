@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CliError, printJson, readJson, requirePositionals, runCli, wholeNumber } from './lib/cli.mjs';
+import { MAX_TIMEOUT_MS } from './lib/process.mjs';
 import { redactText, redactValue } from './lib/redact.mjs';
 import { requireAllowedUrl } from './lib/target.mjs';
 import { runProgram } from './lib/tools.mjs';
@@ -112,7 +113,7 @@ const sha256 = bytes => createHash('sha256').update(bytes).digest('hex');
 const since = started => Math.round(performance.now() - started);
 
 function httpOptions({ method = 'GET', headers = {}, body, timeoutMs }) {
-  const options = { method: method.toUpperCase(), headers: { ...headers }, redirect: 'manual', signal: AbortSignal.timeout(timeoutMs) };
+  const options = { method: method.toUpperCase(), headers: { ...headers }, redirect: 'manual', signal: AbortSignal.timeout(Math.min(timeoutMs, MAX_TIMEOUT_MS)) };
   if (body === undefined) return options;
   if (typeof body === 'string') return { ...options, body };
   const hasType = Object.keys(headers).some(name => name.toLowerCase() === 'content-type');

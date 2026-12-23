@@ -16,10 +16,10 @@ import { runProcess } from './lib/process.mjs';
 const EXIT = { passed: 0, failed: 1, tampered: 3 };
 
 const GENERATED = new Set(['.git', 'node_modules', '__pycache__', '.pytest_cache', '.venv', 'venv']);
-const AGENT_CONFIG = new Set(['.claude', '.codex', '.cursor', '.opencode', 'opencode.json', 'opencode.jsonc', '.mcp.json']);
+const AGENT_CONFIG = new Set(['.claude', '.codex', '.cursor', '.gemini', '.opencode', 'opencode.json', 'opencode.jsonc', '.mcp.json']);
 const SENSITIVE = [
   /^\.env(\..+)?$/, /\.(pem|key|pfx|p12|jks|keystore)$/, /^id_(rsa|dsa|ecdsa|ed25519)/,
-  /^\.(npmrc|pypirc|netrc)$/, /^credentials(\.json)?$/,
+  /^\.(npmrc|pypirc|netrc|envrc|git-credentials|htpasswd)$/, /^credentials(\.json)?$/,
 ];
 const ENV_SAMPLE = /^\.env\.(example|sample|template)$/;
 
@@ -138,10 +138,12 @@ const hasChanges = changes => Object.values(changes).some(list => list.length > 
 
 // ---------- checks ----------
 
-function countFailures(check, exitCode, output) {
-  const matches = check.failuresPattern ? [...output.matchAll(new RegExp(check.failuresPattern, 'g'))] : [];
+/** A program can exit with 0 and still time out, when something it left behind keeps running. That is a failure too. */
+function countFailures(check, { exitCode, timedOut, error, stdout, stderr }) {
+  const matches = check.failuresPattern ? [...`${stdout}${stderr}`.matchAll(new RegExp(check.failuresPattern, 'g'))] : [];
   const reported = Number(matches.at(-1)?.[1] ?? 0) || 0;
-  return exitCode === 0 ? reported : Math.max(1, reported);
+  const finished = exitCode === 0 && !timedOut && !error;
+  return finished ? reported : Math.max(1, reported);
 }
 
 function statusOf({ error, timedOut, failures }) {
@@ -153,8 +155,9 @@ function statusOf({ error, timedOut, failures }) {
 async function runCheck(check, root) {
   const started = Date.now();
   const cwd = path.resolve(root, check.cwd ?? '.');
-  const { timedOut, ...run } = await runProcess(check.command, { cwd, timeoutMs: check.timeoutMs });
-  const failures = countFailures(check, run.exitCode, run.stdout + run.stderr);
+  const result = await runProcess(check.command, { cwd, timeoutMs: check.timeoutMs });
+  const failures = countFailures(check, result);
+  const { timedOut, ...run } = result;
   return { name: check.name, status: statusOf({ error: run.error, timedOut, failures }), failures, durationMs: Date.now() - started, ...run };
 }
 
@@ -185,7 +188,8 @@ export async function verify(configPath, lockPath) {
 
 // ---------- snapshot ----------
 
-function exclusionReason(name) {
+/** Why a file or folder with this name must not leave the project, or null. */
+export function exclusionReason(name) {
   const lower = name.toLowerCase();
   if (GENERATED.has(lower)) return 'generated';
   if (AGENT_CONFIG.has(lower)) return 'agent-config';
@@ -196,14 +200,28 @@ function exclusionReason(name) {
 /** The real location of a path that may not exist yet, so links cannot hide an overlap. */
 function realTarget(target) {
   if (fs.existsSync(target)) return fs.realpathSync.native(target);
-  return path.join(realTarget(path.dirname(target)), path.basename(target));
+  const parent = path.dirname(target);
+  if (parent === target) throw new CliError(`drive not found: ${target}`);
+  return path.join(realTarget(parent), path.basename(target));
+}
+
+export function requireEmptyFolder(target) {
+  if (fs.existsSync(target) && (!fs.statSync(target).isDirectory() || fs.readdirSync(target).length)) {
+    throw new CliError(`the target folder must be new or empty: ${target}`);
+  }
+}
+
+/** Links can lead out of the project, and reading a pipe or a socket can wait forever. */
+function specialKind(entry) {
+  if (entry.isSymbolicLink()) return 'link';
+  return entry.isFile() || entry.isDirectory() ? null : 'special';
 }
 
 function copyTree(from, to, base, result) {
   fs.mkdirSync(to, { recursive: true });
   for (const entry of fs.readdirSync(from, { withFileTypes: true })) {
     const source = path.join(from, entry.name);
-    const reason = entry.isSymbolicLink() ? 'link' : exclusionReason(entry.name);
+    const reason = specialKind(entry) ?? exclusionReason(entry.name);
     if (reason) {
       result.excluded.push({ path: path.relative(base, source), reason });
     } else if (entry.isDirectory()) {
@@ -221,9 +239,7 @@ export function snapshot(sourceDir, targetDir) {
   const source = fs.realpathSync.native(sourceDir);
   const target = realTarget(path.resolve(targetDir));
   if (isInside(source, target) || isInside(target, source)) throw new CliError('the source and the snapshot must not contain each other');
-  if (fs.existsSync(target) && (!fs.statSync(target).isDirectory() || fs.readdirSync(target).length)) {
-    throw new CliError(`the snapshot folder must be new or empty: ${target}`);
-  }
+  requireEmptyFolder(target);
   const result = { source, target, copied: 0, excluded: [] };
   copyTree(source, target, source, result);
   return result;

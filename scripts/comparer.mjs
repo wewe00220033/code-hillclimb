@@ -165,7 +165,7 @@ const sha256 = file => createHash('sha256').update(fs.readFileSync(file)).digest
 
 export function compare(fileA, fileB, { mode = 'auto', ignoreKeys = [] } = {}) {
   requireChoice(mode, ['auto', 'json', 'text'], '--mode');
-  const [textA, textB] = [fileA, fileB].map(file => readText(file, 'file'));
+  const [textA, textB] = [fileA, fileB].map(file => readText(file, 'input'));
   const useJson = mode === 'json' || (mode === 'auto' && isJson(textA) && isJson(textB));
   if (!useJson && ignoreKeys.length) throw new CliError('--ignore-keys needs two JSON files');
   const result = useJson

@@ -6,7 +6,7 @@
 - Quote every path. Folder names often hold spaces or non-English letters.
 - In `verify.json`, write a command as a list when it starts a real program (`["python", "-m", "pytest"]`). Write it as text when it needs a shell. `npm`, `npx` and other `.cmd` files need text: `"npm test"`.
 - A text command runs in `cmd.exe`, not in PowerShell.
-- A timed-out check is stopped with `taskkill` on the process the gate started, and its children.
+- A timed-out check is stopped with `taskkill` on the process the gate started, and its children. If that process already ended but left a server running, the gate reports a timeout and moves on. Stop that server yourself.
 - Set `core.autocrlf false` in the snapshot. Otherwise Git can change line endings, and the gate will report a locked file as changed.
 - A snapshot has no `node_modules` or virtual environment. Install them in the copy.
 - `.env` files are left out. If a check needs settings, use test values in the copy, never the real keys.

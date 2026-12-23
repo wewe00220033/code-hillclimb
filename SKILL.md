@@ -53,6 +53,7 @@ Small tools for finding out what is wrong before you lock it down. Only the coun
 - `logger.mjs summary`: what ran, what failed and what was slow.
 - `adapters.mjs list`: run `rg`, `ast-grep`, `jq`, `gitleaks`, `mitmdump`, `hurl`, `code-review-graph`, `pytest`, `node --test`, the council and the debate without a shell.
 - `subagents.mjs plan`, `build-briefs`, `merge`: split a review into read-only roles and check their quotes.
+- `evidence.mjs build`, `check`: make the folder that blind judges see, and block clues about which version is newer.
 - `orchestrate.mjs workbench`: everything that is ready on this machine.
 
 HTTP stays on this machine. Use `--allow-host` only when the user says they own the system or may test it. Use `--allow-model-calls` only after they agree to send code out.
@@ -79,8 +80,8 @@ Details: [workbench and Burp map](references/workbench-and-burp-map.md), [sub-ag
 
 **Layer 2: blind council.**
 
-1. Run `gitleaks dir <evidence> --redact` before any code leaves the machine. Stop if it finds something.
-2. Build one evidence folder per version: `manifest.json`, `files/`, and the gate report as `checks.json`. Leave out diffs, dates, commit messages and your own reasoning, because they show which version is newer.
+1. Build one evidence folder per version with `evidence.mjs build <project> <new-folder> --files <a,b> --checks <report.json>`. It leaves out secrets files, agent settings, times and paths. Add nothing by hand: diffs, commit messages and your own reasoning show which version is newer.
+2. Before every comparison, run `evidence.mjs check <kept> --pair <new>`. Fix every `block`. Read every `warn`: a comment such as "now handles empty input" tells the judges the answer. Then run `gitleaks dir <evidence> --redact`, and stop if it finds something.
 3. Fill `assets/brief-template.md` and `assets/compare-template.md`. Insert `lessons.mjs export-brief`. Describe the project truthfully: see [clarity and framing](references/clarity-and-framing.md).
 4. Score the baseline twice, as `0` and `0b`. The noise is the largest movement, and at least 1.
 5. Each round: change, pass the gate, score, compare blind. **3 rounds at most.**

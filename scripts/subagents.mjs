@@ -4,9 +4,11 @@
 //   roles                                            every role, its checks and the tools that help it
 //   plan --changed <files...> [--risk low|medium|high] [--budget minimal|standard|deep]
 //   build-briefs <out-dir> --project-desc "..." --roles a,b [--scope "..."] [--lessons <lessons.jsonl>]
-//   merge <verdicts-dir> [--project <dir>]           one JSON reply per file. --project also checks every quote.
+//   merge <verdicts-dir> [--project <dir>] [--expect role,role]
+//                                                    one JSON reply per file. --project also checks every quote,
+//                                                    --expect names the replies that must be there.
 //
-// `merge` exits with 1 when a reply is unreadable, refused or incomplete, because the review then has a gap.
+// `merge` exits with 1 when a reply is missing, unreadable, refused or incomplete, because the review then has a gap.
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -18,7 +20,15 @@ import { kindOf } from './orchestrate.mjs';
 
 const SEVERITIES = ['high', 'medium', 'low', 'unrated'];
 const STATUSES = ['complete', 'incomplete', 'refused'];
-const BACKEND = /(^|\/)(api|routes?|controllers?|handlers?|server|services?|backend|db|models?|middleware|auth|migrations?)([/._-]|$)|\.(py|go|rs|java|cs|rb|php|sql)$/i;
+const BACKEND = /(^|\/)(api|routes?|controllers?|handlers?|server|services?|backend|db|models?|middleware|migrations?)([/._-]|$)|\.(py|go|rs|java|cs|rb|php|sql|sh|ps1|cmd|bat)$/i;
+// Names that suggest network calls, started programs, outside input or secrets, in any language and any folder.
+// A wrong guess costs one or two extra read-only agents. A miss hides a risky file. "author" and "jquery" are left out.
+const RISKY_NAME = new RegExp([
+  'repeater|matrix|adapter|https?|fetch|proxy|curl|webhook|socket|request|upload|download',
+  'spawn|exec(?!utive)|shell|subprocess|child_process|process(?=[./]|$)|(?<!j)query|sql',
+  'auth(?!or(?!i))|login|session|token|secret|credential|password|crypt|parse|valid|sanitiz|sanitis|serializ|serialis',
+].join('|'), 'i');
+const QUOTE_WINDOW = 5;
 
 const ROLES = {
   'wiring-auditor': {
@@ -85,12 +95,16 @@ const ROLES = {
 
 // ---------- plan ----------
 
+function needsSecurityReview(file) {
+  const normal = file.replaceAll('\\', '/');
+  return kindOf(file) === 'code' && (BACKEND.test(normal) || RISKY_NAME.test(normal));
+}
+
 function chooseRoles(files, risk, budget) {
   const kinds = new Set(files.map(kindOf));
   if (!kinds.has('code')) return [kinds.has('test') && 'test-auditor', kinds.has('docs') && 'docs-auditor'].filter(Boolean);
   const roles = new Set(['wiring-auditor', 'test-auditor']);
-  const isBackend = files.some(file => kindOf(file) === 'code' && BACKEND.test(file.replaceAll('\\', '/')));
-  if (isBackend || risk === 'high' || budget === 'deep') roles.add('boundary-auditor').add('security-auditor');
+  if (files.some(needsSecurityReview) || risk === 'high' || budget === 'deep') roles.add('boundary-auditor').add('security-auditor');
   if (budget === 'deep' || (budget === 'standard' && risk !== 'low')) roles.add('clean-code-auditor');
   if (kinds.has('docs') || budget === 'deep') roles.add('docs-auditor');
   return Object.keys(ROLES).filter(role => roles.has(role));
@@ -199,7 +213,16 @@ function doubtAbout({ file, line, evidence }, projectDir) {
   const target = path.resolve(projectDir, file);
   if (!isInside(path.resolve(projectDir), target)) return 'the file is outside the project';
   if (!fs.existsSync(target) || !fs.statSync(target).isFile()) return 'the file does not exist';
-  return squeeze(readText(target, 'file')).includes(squeeze(evidence)) ? null : 'the quote is not in the file';
+  return doubtAboutQuote(readText(target, 'file'), line, evidence);
+}
+
+/** A short quote such as "return" appears in most files, so it must also sit close to the line it claims. */
+function doubtAboutQuote(content, line, evidence) {
+  const quote = squeeze(evidence);
+  if (!squeeze(content).includes(quote)) return 'the quote is not in the file';
+  const length = evidence.trim().split('\n').length;
+  const nearby = content.split(/\r?\n/).slice(Math.max(0, line - 1 - QUOTE_WINDOW), line + length + QUOTE_WINDOW);
+  return squeeze(nearby.join('\n')).includes(quote) ? null : `the quote is in the file, but not near line ${line}`;
 }
 
 function normalise(finding, agent, projectDir) {
@@ -270,13 +293,15 @@ function readReply(file) {
 }
 
 /** The file name identifies the agent, so a reply cannot vote twice under another name. */
-export function mergeVerdicts(verdictsDir, { projectDir } = {}) {
+export function mergeVerdicts(verdictsDir, { projectDir, expected = [] } = {}) {
   for (const dir of [verdictsDir, projectDir]) {
     if (dir !== undefined && !(fs.existsSync(dir) && fs.statSync(dir).isDirectory())) throw new CliError(`folder not found: ${dir}`);
   }
   const files = fs.readdirSync(verdictsDir).filter(name => name.endsWith('.json')).sort();
   if (!files.length) throw new CliError(`no .json replies in ${verdictsDir}`);
-  const replies = files.map(name => readReply(path.join(verdictsDir, name)));
+  const received = files.map(name => readReply(path.join(verdictsDir, name)));
+  const absent = expected.filter(role => !received.some(reply => reply.agent === role));
+  const replies = [...received, ...absent.map(agent => ({ agent, status: 'missing', findings: [], notChecked: ['no reply was saved'] }))];
   const findings = replies.flatMap(({ agent, findings: own }) => own.map(finding => normalise(finding, agent, projectDir)));
   return redactValue({
     complete: replies.every(reply => reply.status === 'complete'),
@@ -307,9 +332,9 @@ await runCli(import.meta.url, 'subagents.mjs', {
     }));
   },
   merge(args) {
-    const { values, positionals } = parseArgs({ args, options: { project: text }, allowPositionals: true });
+    const { values, positionals } = parseArgs({ args, options: { project: text, expect: text }, allowPositionals: true });
     const [verdictsDir] = requirePositionals(positionals, ['verdicts-dir']);
-    const report = mergeVerdicts(verdictsDir, { projectDir: values.project });
+    const report = mergeVerdicts(verdictsDir, { projectDir: values.project, expected: splitList(values.expect) });
     printJson(report);
     return report.complete ? 0 : 1;
   },

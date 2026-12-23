@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.1.0 - 2026-12-23
+
+### Added
+
+- `evidence.mjs`: builds the folder that blind judges see, and blocks clues about which version is newer.
+- `subagents.mjs merge --expect`: a planned reply that never came counts as a gap.
+- Masking for GitLab, npm, Hugging Face, Stripe and Google keys, and for JSON web tokens.
+
+### Fixed
+
+- The gate could pass a check that timed out, when its program exited with 0 but left something running.
+- A timed-out program could keep the scripts waiting forever, or crash them on Linux.
+- Stopping a script on Linux or macOS left its running program behind.
+- `subagents.mjs plan` missed the security and boundary roles for files such as `repeater.mjs`.
+- `orchestrate.mjs route` did not say that a missing council is what blocks `full-climb`.
+- `merge` accepted a quote found anywhere in the file. It must now be near the line it names.
+- `requirements.txt`, `constraints.txt` and `CMakeLists.txt` count as code, not documentation.
+- `adapters.mjs run` returns 1 when a tool times out, whatever its exit code.
+- A very large timeout fired at once.
+- A snapshot could wait forever on a named pipe. It now also leaves out `.gemini`, `.envrc`, `.git-credentials` and `.htpasswd`.
+- `orchestrate.mjs status` no longer starts tools through a shell, and survives a bad answer from `delegate-setup`.
+
 ## 2.0.0 - 2026-12-23
 
 First public release.

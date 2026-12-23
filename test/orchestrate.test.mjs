@@ -54,6 +54,21 @@ test('route: warns when a risky change has no tests', () => {
   assert.equal(route({ changed: ['a.js'], risk: 'high', hasTests: true }).warnings.length, 0);
 });
 
+test('route: says when a missing council is what blocks a full climb', () => {
+  const risky = { changed: ['src/pay.py'], risk: 'high', budget: 'deep', hasTests: true };
+  const alone = route(risky);
+  assert.equal(alone.mode, 'gate-only');
+  assert.match(alone.warnings.join(), /--has-council/);
+  assert.match(route({ ...risky, hasDebate: true }).warnings.join(), /--has-council/);
+  assert.deepEqual(route({ ...risky, hasCouncil: true }).warnings, []);
+  assert.deepEqual(route({ ...risky, changed: ['README.md'] }).warnings, []);
+});
+
+test('route: a dependency list is code, even though it ends in .txt', () => {
+  assert.deepEqual(route({ changed: ['requirements-dev.txt'], hasTests: true }).skills, ['clean-code-guard']);
+  assert.deepEqual(route({ changed: ['notes.txt'] }).skills, ['docs-guard']);
+});
+
 test('route: takes many files on the command line and rejects bad values', () => {
   const good = node(script, ['route', '--changed', 'src/a.js', 'README.md', '--risk', 'low', '--has-tests']);
   assert.deepEqual(JSON.parse(good.stdout).skills, ['clean-code-guard', 'docs-guard']);

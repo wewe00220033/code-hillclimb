@@ -4,7 +4,7 @@
 
 `subagents.mjs` prepares and merges the work. It never starts a model. The agent you are talking to does that, with its own tools.
 
-1. **Plan.** `plan --changed <files...>` picks the roles. Documentation alone needs one role. API or back-end files always get wiring, boundary, security and test reviewers.
+1. **Plan.** `plan --changed <files...>` picks the roles. Documentation alone needs one role. API and back-end files, and names that suggest network calls, started programs, outside input or secrets, always get wiring, boundary, security and test reviewers. The choice looks at names only, so add a role yourself when a harmless name hides risky code.
 2. **Agree on the cost.** Each role is one agent run. Ask before you send code to an outside model, and run `gitleaks` first.
 3. **Write the briefs.**
 
@@ -13,8 +13,8 @@ node "<skill>/scripts/subagents.mjs" build-briefs <new-folder> --project-desc "A
 ```
 
 4. **Run them in parallel.** Give each agent its own brief and nothing from the others. They only read, so they cannot get in each other's way.
-5. **Save the replies.** One JSON reply per file, named after the role: `verdicts/wiring-auditor.json`. Save a refusal or an empty reply too. A missing file looks like a role you never planned.
-6. **Merge.** `merge verdicts --project <the folder they read>`.
+5. **Save the replies.** One JSON reply per file, named after the role: `verdicts/wiring-auditor.json`. Save a refusal or an empty reply too.
+6. **Merge.** `merge verdicts --project <the folder they read> --expect <the roles you planned>`. Without `--expect`, a reply that never came goes unnoticed.
 
 ### Where to run them
 
@@ -29,10 +29,10 @@ Agent features change between versions. If you are not sure that an agent is rea
 
 - `consensus`: two or more agents pointed at the same line. Read their titles, because they may mean different defects. Agents that use the same model can share the same mistake.
 - `single-agent`: one agent found it. It can still be right. Narrow roles are meant to find different things.
-- `quote-found`: `--project` was given and the quote is in that file. This proves the line exists, not that it is a defect.
+- `quote-found`: `--project` was given and the quote is in that file, within a few lines of the place it names. This proves the line exists, not that it is a defect.
 - `quoted`: there is a quote, but nobody checked it.
-- `unverified`: no file and line, no quote, or a quote that is not there. Check it by hand or drop it. Never "fix" it directly.
-- `complete: false`: a reply was refused, incomplete or unreadable. The review has a gap, so say so in the report.
+- `unverified`: no file and line, no quote, or a quote that is not there or is far from its line. Check it by hand or drop it. Never "fix" it directly.
+- `complete: false`: a reply was refused, incomplete, unreadable or missing. The review has a gap, so say so in the report.
 
 Open the code for every finding before you change anything. Then turn it into a failing test for the gate.
 

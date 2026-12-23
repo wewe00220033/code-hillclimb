@@ -17,6 +17,7 @@ export function printJson(value) {
 /** PowerShell 5.1 may save redirected output as UTF-16 or with a byte order mark. Both are read here. */
 export function readText(file, label) {
   if (!fs.existsSync(file)) throw new CliError(`${label} not found: ${file}`);
+  if (!fs.statSync(file).isFile()) throw new CliError(`${label} is not a file: ${file}`);
   const bytes = fs.readFileSync(file);
   const encoding = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : 'utf-8';
   return new TextDecoder(encoding).decode(bytes);

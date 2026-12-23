@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -115,6 +116,57 @@ test('verify: a slow check and a missing program are reported, and later checks 
   assert.equal(code, 1);
   assert.deepEqual(json.checks.map(check => check.status), ['timeout', 'error', 'passed']);
   assert.match(json.checks[1].error, /could not start/);
+});
+
+test('verify: a check that exits 0 but leaves something running has timed out, not passed', t => {
+  const options = "{ detached: true, windowsHide: true, stdio: 'inherit', cwd: require('node:os').tmpdir() }";
+  const leavesServer = `require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)'], ${options}).unref();`;
+  const { config, lock } = locked(t, { checks: [{ name: 'server', command: [NODE, '-e', leavesServer], timeoutMs: 1500 }] });
+  const { code, json, stderr } = run('verify', config, lock);
+  assert.equal(code, 1, stderr);
+  assert.equal(json.status, 'failed');
+  assert.deepEqual([json.checks[0].status, json.checks[0].failures], ['timeout', 1]);
+});
+
+const posixOnly = { skip: process.platform === 'win32' && 'needs POSIX signals or pipes' };
+
+async function until(condition) {
+  for (let tries = 0; tries < 100; tries += 1) {
+    if (condition()) return;
+    await new Promise(resolve => { setTimeout(resolve, 100); });
+  }
+  assert.fail('waited 10 seconds for nothing');
+}
+
+function isRunning(pid) {
+  try {
+    return process.kill(pid, 0);
+  } catch (error) {
+    if (error.code === 'ESRCH') return false;
+    throw error;
+  }
+}
+
+test('verify: stopping the gate also stops the check it started', posixOnly, async t => {
+  const waits = "require('node:fs').writeFileSync('../check.pid', String(process.pid)); setInterval(() => {}, 1000);";
+  const { base, config, lock } = locked(t, { checks: [{ name: 'waits', command: [NODE, '-e', waits] }] });
+  const pidFile = path.join(base, 'check.pid');
+  const readPid = () => (fs.existsSync(pidFile) ? Number(fs.readFileSync(pidFile, 'utf8')) : 0);
+  const gate = spawn(NODE, [script, 'verify', config, lock], { stdio: 'ignore' });
+  const exited = once(gate, 'exit');
+  await until(readPid);
+  gate.kill('SIGTERM');
+  const [code] = await exited;
+  assert.equal(code, 143);
+  await until(() => !isRunning(readPid()));
+});
+
+test('snapshot: skips a named pipe instead of waiting for it', posixOnly, t => {
+  const { base, root } = project(t);
+  assert.equal(spawnSync('mkfifo', [path.join(root, 'pipe')]).status, 0);
+  const { code, json, stderr } = run('snapshot', root, path.join(base, 'copy'));
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(json.excluded, [{ path: 'pipe', reason: 'special' }]);
 });
 
 test('verify: failuresPattern counts failures, even when the tool exits 0', t => {

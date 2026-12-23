@@ -19,7 +19,7 @@ import { logRun } from './logger.mjs';
 import { execute, loadSpec } from './repeater.mjs';
 
 const PLACEHOLDER = '{{value}}';
-const SHELL = /^(cmd|powershell|pwsh|sh|bash|zsh|wsl)(\.exe)?$/i;
+const SHELL = /^(cmd|powershell|pwsh|sh|bash|zsh|dash|ksh|fish|wsl)(\.exe)?$/i;
 const SLOW_FACTOR = 3;
 const SLOW_MS = 200;
 const LOG_STATUS = { ok: 'ok', check: 'warn', crash: 'fail' };

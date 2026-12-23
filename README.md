@@ -69,6 +69,17 @@ node scripts/matrix.mjs run create-user-matrix.json --cases empty,arabic_rtl
 
 HTTP stays on your machine unless you name another host with `--allow-host`. More in the [workbench guide](references/workbench-and-burp-map.md).
 
+## Blind evidence
+
+A blind comparison is worth little if the folder says which version is newer. `evidence.mjs` builds the folder and checks it before any judge sees it. It blocks version labels, dates, diffs, agent settings, known secret shapes and files missing from the manifest. With `--pair`, it also finds clues that only one version has, such as a file called `users_new.py` or a comment that says "now handles empty input".
+
+```text
+node scripts/evidence.mjs build ./app ../evidence-a --files src --checks ../report.json
+node scripts/evidence.mjs check ../evidence-a --pair ../evidence-b
+```
+
+It finds common clues. It cannot prove that a folder is blind.
+
 ## Sub-agents
 
 Six narrow read-only roles: wiring, boundaries, security, tests, clean code and documentation. The script picks the roles, writes a separate brief for each, and merges the replies. With `--project`, it also checks that every quoted line really exists, and marks an invented one `unverified`. Your own agent runs the sub-agents.
@@ -121,6 +132,8 @@ The council, debate and guard modes use other skills: [design-hillclimb](https:/
 - `full-climb`: البوابة الأول، وبعدها لحد 3 جولات تحكيم.
 
 **ورشة الفحص:** تعيد أي طلب أو أمر بتغيير بسيط، وتقارن قبل وبعد، وتجرّب 10 حالات حافة. طلبات HTTP بتفضل على جهازك إلا لو سمحت بغير كده.
+
+**أدلة عمياء:** قبل ما الحكام يشوفوا الكود، `evidence.mjs` بيفحص الفولدر ويمنع أي حاجة تكشف أنهي نسخة الأجدد.
 
 **الوكلاء المساعدين:** 6 أدوار بتقرا بس. السكريبت يقدر يتأكد إن السطر اللي الوكيل اقتبسه موجود فعلاً في الملف.
 
