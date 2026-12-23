@@ -164,8 +164,16 @@ test('holdout: removing the copy never follows a link out of it', t => {
 });
 
 test('holdout: a copy that cannot be removed is reported, and the result still arrives', { skip: process.platform !== 'win32' && 'only Windows refuses to delete a folder in use' }, t => {
-  const stays = "require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)'], { detached: true, windowsHide: true, stdio: 'inherit' }).unref()";
-  const { check } = setup(t, { checks: [{ name: 'server', command: [NODE, '-e', stays], timeoutMs: 500 }] });
+  const stays = "const fs = require('node:fs'); const child = require('node:child_process').spawn(process.execPath, ['-e', 'setTimeout(() => {}, 15000)'], { detached: true, windowsHide: true, stdio: 'inherit' }); fs.writeFileSync(process.env.HOLDER_PID_FILE, String(child.pid)); child.unref()";
+  const { base, check } = setup(t, { checks: [{ name: 'server', command: [NODE, '-e', stays], timeoutMs: 500 }] });
+  const pidFile = path.join(base, 'holder.pid');
+  process.env.HOLDER_PID_FILE = pidFile;
+  t.after(() => {
+    delete process.env.HOLDER_PID_FILE;
+    if (fs.existsSync(pidFile)) {
+      try { process.kill(Number(fs.readFileSync(pidFile, 'utf8'))); } catch { /* already gone */ }
+    }
+  });
   const { code, stdout, stderr } = check();
   assert.deepEqual([code, JSON.parse(stdout)], [1, { status: 'failed' }]);
   assert.match(stderr, /Delete it: /);
