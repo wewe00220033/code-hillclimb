@@ -13,6 +13,7 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CliError, printJson, requirePositionals, runCli, splitList, wholeNumber } from './lib/cli.mjs';
+import { watched } from './lib/events.mjs';
 import { unhandledErrorLine } from './lib/process.mjs';
 import { redactText } from './lib/redact.mjs';
 import { logRun } from './logger.mjs';
@@ -129,6 +130,17 @@ export async function runMatrix(spec, { cases = [], allowHosts = [], logFile } =
   };
 }
 
+/** What the event log keeps of a run. */
+function summary({ name, findings, results }) {
+  const crashed = results.some(({ verdict }) => verdict === 'crash');
+  return {
+    status: crashed ? 'failed' : findings ? 'warn' : 'passed',
+    target: name,
+    findings,
+    results: results.map(({ case: input, verdict, durationMs, reasons }) => ({ case: input, verdict, ms: durationMs, reason: reasons[0] })),
+  };
+}
+
 const text = { type: 'string' };
 
 await runCli(import.meta.url, 'matrix.mjs', {
@@ -140,7 +152,8 @@ await runCli(import.meta.url, 'matrix.mjs', {
     const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
     const [specFile] = requirePositionals(positionals, ['spec.json']);
     const spec = loadSpec(specFile, { timeoutMs: wholeNumber(values['timeout-ms'], '--timeout-ms') });
-    const report = await runMatrix(spec, { cases: splitList(values.cases), allowHosts: values['allow-host'], logFile: values['save-log'] });
+    const limits = { cases: splitList(values.cases), allowHosts: values['allow-host'], logFile: values['save-log'] };
+    const report = await watched('matrix', { describe: summary }, () => runMatrix(spec, limits));
     printJson(report);
     return report.findings ? 1 : 0;
   },

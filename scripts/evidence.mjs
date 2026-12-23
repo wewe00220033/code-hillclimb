@@ -14,6 +14,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { exclusionReason, isInside, requireEmptyFolder } from './gate.mjs';
 import { CliError, parseJson, printJson, readJson, readText, requirePositionals, runCli, splitList } from './lib/cli.mjs';
+import { CLIMB_FOLDER, watched } from './lib/events.mjs';
 import { stripAnsi } from './lib/process.mjs';
 import { containsSecret, redactText } from './lib/redact.mjs';
 
@@ -43,6 +44,8 @@ function listEntries(dir, prefix = '') {
 function reasonToLeaveOut(name) {
   const parts = name.split('/');
   if (INSTRUCTIONS.has(parts.at(-1).toLowerCase())) return 'agent instructions';
+  // The notes, reports and event log of a climb say which version is newer.
+  if (parts.includes(CLIMB_FOLDER)) return 'notes of the climb';
   return parts.map(exclusionReason).find(Boolean) ?? null;
 }
 
@@ -211,18 +214,25 @@ export function buildEvidence(projectDir, outDir, { files, checksFile }) {
 
 const text = { type: 'string' };
 
+/** What the event log keeps of a command. */
+const summary = command => ({ ready, findings }) => {
+  const status = findings.length ? 'warn' : 'passed';
+  return { status: ready ? status : 'failed', command, ready, findings: findings.length };
+};
+
 await runCli(import.meta.url, 'evidence.mjs', {
-  build(args) {
+  async build(args) {
     const { values, positionals } = parseArgs({ args, options: { files: { type: 'string', multiple: true }, checks: text }, allowPositionals: true });
     const [project, outDir] = requirePositionals(positionals, ['project', 'new-folder']);
-    const result = buildEvidence(project, outDir, { files: (values.files ?? []).flatMap(splitList), checksFile: values.checks });
+    const run = () => buildEvidence(project, outDir, { files: (values.files ?? []).flatMap(splitList), checksFile: values.checks });
+    const result = await watched('evidence', { projectDir: project, describe: summary('build') }, run);
     printJson(result);
     return result.ready ? 0 : 1;
   },
-  check(args) {
+  async check(args) {
     const { values, positionals } = parseArgs({ args, options: { pair: text }, allowPositionals: true });
     const [dir] = requirePositionals(positionals, ['evidence-dir']);
-    const result = checkEvidence(dir, values.pair);
+    const result = await watched('evidence', { describe: summary('check') }, () => checkEvidence(dir, values.pair));
     printJson(result);
     return result.ready ? 0 : 1;
   },

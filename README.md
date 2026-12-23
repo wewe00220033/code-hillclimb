@@ -85,6 +85,22 @@ node scripts/matrix.mjs run create-user-matrix.json --cases empty,arabic_rtl
 
 HTTP stays on your machine unless you name another host with `--allow-host`. More in the [workbench guide](references/workbench-and-burp-map.md).
 
+## Live dashboard
+
+Watch a climb while an agent works: every stage lights up as it runs, and a failed check shows why it failed. Arabic and English, no packages, nothing loaded from the internet.
+
+```text
+node scripts/dashboard.mjs demo
+node scripts/dashboard.mjs start --dir ../my-project
+```
+
+The first command plays an invented climb. The second follows a real one. It opens on `http://127.0.0.1:4747/`, or on a free port when that one is busy.
+
+- **Recording starts with a folder.** The scripts write to `.code-hillclimb/events.jsonl` only when the project has a `.code-hillclimb` folder. To follow a climb in a copy, set `CODE_HILLCLIMB_EVENTS` to one file for both.
+- **It only watches.** No button in the page runs a command or changes a file. Any program on your machine can open the address while it runs.
+- **Hidden tests stay hidden.** The page shows whether they passed, and nothing else about them.
+- **Two stages need a hint.** The council shows up when it runs through `adapters.mjs`, and the last stage when you run `dashboard.mjs mark kept` or `mark reverted`.
+
 ## Blind evidence
 
 A blind comparison is worth little if the folder says which version is newer. `evidence.mjs` builds the folder and checks it before any judge sees it. It blocks version labels, dates, diffs, agent settings, known secret shapes and files missing from the manifest. With `--pair`, it also finds clues that only one version has, such as a file called `users_new.py` or a comment that says "now handles empty input".
@@ -154,6 +170,8 @@ The council, debate and guard modes use other skills: [design-hillclimb](https:/
 **تعديل على قد المطلوب:** مفيش إصلاح من غير اختبار فاشل يثبته، وتحذير لوحده لو التعديل عدّى الملفات أو السطور المتفق عليها.
 
 **ورشة الفحص:** تعيد أي طلب أو أمر بتغيير بسيط، وتقارن قبل وبعد، وتجرّب 10 حالات حافة. طلبات HTTP بتفضل على جهازك إلا لو سمحت بغير كده.
+
+**لوحة حية:** `node scripts/dashboard.mjs start --dir <المشروع>` بتوريك كل خطوة الوكيل بيعملها وهي بتحصل، بالعربي والإنجليزي. بتتفرج بس ومابتغيّرش حاجة، ولازم يكون في المشروع فولدر `.code-hillclimb`. عشان تجرّبها: `node scripts/dashboard.mjs demo`.
 
 **أدلة عمياء:** قبل ما الحكام يشوفوا الكود، `evidence.mjs` بيفحص الفولدر ويمنع أي حاجة تكشف أنهي نسخة الأجدد.
 

@@ -17,6 +17,7 @@ import { createHash } from 'node:crypto';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CliError, printJson, readJson, requirePositionals, runCli, wholeNumber } from './lib/cli.mjs';
+import { watched } from './lib/events.mjs';
 import { MAX_TIMEOUT_MS } from './lib/process.mjs';
 import { redactText, redactValue } from './lib/redact.mjs';
 import { requireAllowedUrl } from './lib/target.mjs';
@@ -190,6 +191,13 @@ export async function replay(spec, { repeat = 1, allowHosts = [], logFile } = {}
   return { name: spec.name, kind: spec.kind, outcome: failed ? 'fail' : outcomeOf(runs.at(-1)), ...runs.at(-1), ...(repeat > 1 && { repeat: describeRepeats(runs) }) };
 }
 
+const EVENT_STATUS = { ok: 'passed', warn: 'warn', fail: 'failed' };
+
+/** What the event log keeps of a run. */
+function summary({ name, outcome, durationMs, status, exitCode, error }) {
+  return { status: EVENT_STATUS[outcome], target: name, ms: durationMs, code: status ?? exitCode ?? undefined, note: error };
+}
+
 const text = { type: 'string' };
 const many = { type: 'string', multiple: true };
 
@@ -199,11 +207,12 @@ await runCli(import.meta.url, 'repeater.mjs', {
     const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
     const [specFile] = requirePositionals(positionals, ['spec.json']);
     const spec = loadSpec(specFile, { ...values, timeoutMs: wholeNumber(values['timeout-ms'], '--timeout-ms') });
-    const result = await replay(spec, {
+    const limits = {
       repeat: wholeNumber(values.repeat, '--repeat'),
       allowHosts: values['allow-host'],
       logFile: values['save-log'],
-    });
+    };
+    const result = await watched('repeater', { describe: summary }, () => replay(spec, limits));
     printJson(result);
     return result.outcome === 'fail' ? 1 : 0;
   },

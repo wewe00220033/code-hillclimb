@@ -15,6 +15,7 @@ import { parseArgs } from 'node:util';
 import { isInside } from './gate.mjs';
 import { exportBrief, readLessons } from './lessons.mjs';
 import { CliError, printJson, readJson, readText, requireChoice, requirePositionals, runCli, splitList } from './lib/cli.mjs';
+import { watched } from './lib/events.mjs';
 import { containsSecret, redactValue } from './lib/redact.mjs';
 import { kindOf } from './orchestrate.mjs';
 
@@ -314,27 +315,44 @@ export function mergeVerdicts(verdictsDir, { projectDir, expected = [] } = {}) {
 
 const text = { type: 'string' };
 
+/** What the event log keeps of each command. */
+const SUMMARIES = {
+  plan: ({ roles, skipped }) => ({ status: 'passed', command: 'plan', roles, skipped }),
+  briefs: ({ briefs }) => ({ status: 'passed', command: 'build-briefs', roles: briefs.map(({ role }) => role) }),
+  merge({ complete, agents, findings }) {
+    const status = findings.length ? 'warn' : 'passed';
+    const reportedBy = agent => findings.filter(finding => finding.agents.includes(agent)).length;
+    return {
+      status: complete ? status : 'failed',
+      command: 'merge',
+      findings: findings.length,
+      agents: agents.map(({ agent, status: reply }) => ({ agent, status: reply, findings: reportedBy(agent) })),
+    };
+  },
+};
+
 await runCli(import.meta.url, 'subagents.mjs', {
   roles() {
     printJson(ROLES);
   },
-  plan(args) {
+  async plan(args) {
     const options = { changed: { type: 'string', multiple: true }, risk: text, budget: text };
     const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
-    printJson(plan({ changed: [...(values.changed ?? []), ...positionals], risk: values.risk, budget: values.budget }));
+    const request = { changed: [...(values.changed ?? []), ...positionals], risk: values.risk, budget: values.budget };
+    printJson(await watched('subagents', { describe: SUMMARIES.plan }, () => plan(request)));
   },
-  'build-briefs'(args) {
+  async 'build-briefs'(args) {
     const options = { 'project-desc': text, scope: text, roles: text, lessons: text };
     const { values, positionals } = parseArgs({ args, options, allowPositionals: true });
     const [outDir] = requirePositionals(positionals, ['out-dir']);
-    printJson(buildBriefs(outDir, {
-      projectDesc: values['project-desc'], scope: values.scope, roles: splitList(values.roles), lessonsFile: values.lessons,
-    }));
+    const request = { projectDesc: values['project-desc'], scope: values.scope, roles: splitList(values.roles), lessonsFile: values.lessons };
+    printJson(await watched('subagents', { describe: SUMMARIES.briefs }, () => buildBriefs(outDir, request)));
   },
-  merge(args) {
+  async merge(args) {
     const { values, positionals } = parseArgs({ args, options: { project: text, expect: text }, allowPositionals: true });
     const [verdictsDir] = requirePositionals(positionals, ['verdicts-dir']);
-    const report = mergeVerdicts(verdictsDir, { projectDir: values.project, expected: splitList(values.expect) });
+    const run = () => mergeVerdicts(verdictsDir, { projectDir: values.project, expected: splitList(values.expect) });
+    const report = await watched('subagents', { projectDir: values.project, describe: SUMMARIES.merge }, run);
     printJson(report);
     return report.complete ? 0 : 1;
   },

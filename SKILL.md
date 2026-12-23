@@ -71,6 +71,7 @@ Small tools for finding out what is wrong before you lock it down. Only the coun
 - `subagents.mjs plan`, `build-briefs`, `merge`: split a review into read-only roles and check their quotes.
 - `evidence.mjs build`, `check`: make the folder that blind judges see, and block clues about which version is newer.
 - `orchestrate.mjs workbench`: everything that is ready on this machine.
+- `dashboard.mjs start --dir <project>`: a live page where the user watches the climb. It only reads. Offer it, and create `.code-hillclimb/` first, because nothing is recorded without that folder. For a climb in a copy, set `CODE_HILLCLIMB_EVENTS` to the project's `.code-hillclimb/events.jsonl` in the shell that runs the scripts. Record each decision with `dashboard.mjs mark kept` or `mark reverted`, and run the council through `adapters.mjs`, or those two stages stay empty.
 
 HTTP stays on this machine. Use `--allow-host` only when the user says they own the system or may test it. Use `--allow-model-calls` only after they agree to send code out.
 

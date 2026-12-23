@@ -18,7 +18,7 @@ function temp(t) {
 }
 
 test('cli --help: every main script prints its header and exits 0', () => {
-  for (const script of ['gate.mjs', 'evidence.mjs', 'matrix.mjs', 'orchestrate.mjs', 'subagents.mjs', 'adapters.mjs', 'lessons.mjs']) {
+  for (const script of ['gate.mjs', 'evidence.mjs', 'matrix.mjs', 'orchestrate.mjs', 'subagents.mjs', 'adapters.mjs', 'lessons.mjs', 'dashboard.mjs']) {
     const out = run(script, '--help');
     assert.equal(out.status, 0, `${script}: ${out.stderr}`);
     assert.match(out.stdout, new RegExp(script.replace('.', '\\.')));

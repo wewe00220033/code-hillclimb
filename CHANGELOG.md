@@ -1,5 +1,19 @@
 # Changelog
 
+## 2.4.0 - 2026-12-23
+
+### Added
+
+- `dashboard.mjs start`: a live, read-only page that shows a climb step by step, in Arabic and English. It opens only on this machine.
+- `dashboard.mjs demo`: the same page with an invented climb.
+- `dashboard.mjs mark kept|reverted`: records the decision about a round, so that the last stage can show it.
+- An event log in `.code-hillclimb/events.jsonl`. The scripts write it only when that folder exists, or when `CODE_HILLCLIMB_EVENTS` names a file. Known secret shapes are masked, and a hidden test run leaves its status alone.
+
+### Changed
+
+- `evidence.mjs` leaves out the `.code-hillclimb` folder, because its notes and logs say which version is newer.
+- A `holdout --report` file says `"hidden": true`, so that the dashboard shows only its status.
+
 ## 2.3.0 - 2026-12-23
 
 ### Added

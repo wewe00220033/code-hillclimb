@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CliError, printJson, readText, requirePositionals, runCli, wholeNumber } from './lib/cli.mjs';
+import { watched } from './lib/events.mjs';
 import { redactText } from './lib/redact.mjs';
 import { requireAllowedUrl } from './lib/target.mjs';
 import { findAstGrep, findCouncil, findDebate, findGraph, findMitmdump, findOnPath, resolveProgram, runProgram } from './lib/tools.mjs';
@@ -226,6 +227,11 @@ export async function runAdapter(name, args, { allowModelCalls = false, allowHos
   return { name, ...run, truncated, stdout: redactText(stdout), stderr: redactText(stderr) };
 }
 
+const exitCodeOf = ({ timedOut, error, exitCode }) => (timedOut || error ? 1 : exitCode ?? 1);
+
+/** Whether models are asked for an opinion, which the event log keeps. A list of judges is not a review. */
+const isReview = (name, args) => name === 'debate' || (name === 'council' && args.some(arg => COUNCIL_MODEL_COMMANDS.includes(arg)));
+
 await runCli(import.meta.url, 'adapters.mjs', {
   list() {
     printJson(listAdapters());
@@ -242,12 +248,15 @@ await runCli(import.meta.url, 'adapters.mjs', {
     };
     const { values, positionals } = parseArgs({ args: own, options, allowPositionals: true });
     const [name] = requirePositionals(positionals, ['name']);
-    const result = await runAdapter(name, toolArgs, {
+    const limits = {
       allowModelCalls: values['allow-model-calls'],
       allowHosts: values['allow-host'],
       timeoutMs: wholeNumber(values['timeout-ms'], '--timeout-ms'),
-    });
+    };
+    const call = () => runAdapter(name, toolArgs, limits);
+    const describe = result => ({ status: exitCodeOf(result) ? 'failed' : 'passed', target: name });
+    const result = await (isReview(name, toolArgs) ? watched('council', { describe }, call) : call());
     printJson(result);
-    return result.timedOut || result.error ? 1 : result.exitCode ?? 1;
+    return exitCodeOf(result);
   },
 });

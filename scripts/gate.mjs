@@ -18,6 +18,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { changeWarnings, measureChange } from './lib/change.mjs';
 import { CliError, printJson, readJson, requirePositionals, runCli, splitList, wholeNumber } from './lib/cli.mjs';
+import { CLIMB_FOLDER, EVENTS_FILE, EVENTS_VARIABLE, gateSummary, watched } from './lib/events.mjs';
 import { runProcess, stripAnsi } from './lib/process.mjs';
 import { suggestConfig } from './lib/suggest.mjs';
 
@@ -110,10 +111,11 @@ function writeJson(file, value) {
   fs.writeFileSync(file, `${JSON.stringify(value, null, 2)}\n`);
 }
 
+/** The gate writes its own event log, so that file cannot count as a change to a locked project. */
 function filesUnder(target) {
   const stat = fs.lstatSync(target);
   if (stat.isSymbolicLink()) throw new CliError(`cannot lock a link: ${target}`);
-  if (!stat.isDirectory()) return [target];
+  if (!stat.isDirectory()) return target.endsWith(path.sep + EVENTS_FILE) ? [] : [target];
   return fs.readdirSync(target).filter(name => !GENERATED.has(name)).sort()
     .flatMap(name => filesUnder(path.join(target, name)));
 }
@@ -357,23 +359,32 @@ export async function holdout(configPath, lockPath, projectDir) {
 
 const text = { type: 'string' };
 
+/** The project a config belongs to, for the event log. A config usually sits in the project's .code-hillclimb folder. */
+function projectOf(configPath) {
+  const folder = path.dirname(path.resolve(configPath));
+  return path.basename(folder) === CLIMB_FOLDER ? path.dirname(folder) : folder;
+}
+
 await runCli(import.meta.url, 'gate.mjs', {
-  init(args) {
+  async init(args) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { out: text } });
     const [project] = requirePositionals(positionals, ['project-dir']);
     if (values.out !== undefined && !isText(values.out)) throw new CliError('--out needs a file name');
     if (values.out && fs.existsSync(values.out)) throw new CliError(`${values.out} already exists, and init never replaces a file`);
     requireFolder(project);
-    const out = path.resolve(values.out ?? path.join(project, '.code-hillclimb', 'verify.json'));
-    const { config, notes } = suggestConfig(project, path.dirname(out));
+    const out = path.resolve(values.out ?? path.join(project, CLIMB_FOLDER, 'verify.json'));
+    const describe = ({ config }) => ({ status: 'passed', checks: config.checks.map(({ name }) => ({ name })) });
+    const { config, notes } = await watched('init', { projectDir: project, describe }, () => suggestConfig(project, path.dirname(out)));
     if (values.out) writeJson(out, config);
     notes.forEach(note => console.error(`gate.mjs: ${note}`));
     printJson(config);
   },
-  lock(args) {
+  /** The event says only that a lock was made: the config may be the one for the hidden tests. */
+  async lock(args) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { relock: text } });
     const [config, lock] = requirePositionals(positionals, ['config.json', 'lock.json']);
-    const { files, reason } = createLock(config, lock, values.relock);
+    const describe = () => ({ status: 'passed' });
+    const { files, reason } = await watched('lock', { projectDir: projectOf(config), describe }, () => createLock(config, lock, values.relock));
     printJson({ status: 'locked', lock: path.resolve(lock), lockSha256: sha256(lock), reason, files: Object.keys(files) });
   },
   async verify(args) {
@@ -382,7 +393,8 @@ await runCli(import.meta.url, 'gate.mjs', {
     const [config, lock] = requirePositionals(positionals, ['config.json', 'lock.json']);
     const request = { base: values.base, expect: (values.expect ?? []).flatMap(splitList), expectLines: wholeNumber(values['expect-lines'], '--expect-lines', 0) };
     if (!request.expect.length && request.expectLines !== undefined) throw new CliError('--expect-lines needs --expect with the files of the request');
-    const report = await verify(config, lock, request.expect.length ? request : undefined);
+    const run = () => verify(config, lock, request.expect.length ? request : undefined);
+    const report = await watched('gate', { projectDir: projectOf(config), describe: gateSummary }, run);
     if (values.report) writeJson(values.report, report);
     printJson(report);
     return EXIT[report.status];
@@ -392,15 +404,21 @@ await runCli(import.meta.url, 'gate.mjs', {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { report: text } });
     const [config, lock, project] = requirePositionals(positionals, ['config.json', 'lock.json', 'project']);
     if (values.report) requireApart(project, values.report, 'the holdout report');
-    // Shells and npm export the folder they were started in, and a check would inherit it.
-    SHELL_FOLDERS.forEach(name => delete process.env[name]);
-    const report = await holdout(config, lock, project);
-    if (values.report) writeJson(values.report, report);
+    // Without "describe", the event holds the status alone.
+    const report = await watched('holdout', { projectDir: project }, () => {
+      // Shells and npm export the folder they were started in, and a check would inherit it.
+      // A hidden test that uses these scripts would also write what it does to the event log.
+      [...SHELL_FOLDERS, EVENTS_VARIABLE].forEach(name => delete process.env[name]);
+      return holdout(config, lock, project);
+    });
+    if (values.report) writeJson(values.report, { hidden: true, ...report });
     printJson({ status: report.status });
     return EXIT[report.status];
   },
-  snapshot(args) {
+  async snapshot(args) {
     const { positionals } = parseArgs({ args, allowPositionals: true });
-    printJson(snapshot(...requirePositionals(positionals, ['src-dir', 'dst-dir'])));
+    const [source, target] = requirePositionals(positionals, ['src-dir', 'dst-dir']);
+    const describe = ({ copied, excluded }) => ({ status: 'passed', copied, excluded: excluded.length });
+    printJson(await watched('snapshot', { projectDir: source, describe }, () => snapshot(source, target)));
   },
 });

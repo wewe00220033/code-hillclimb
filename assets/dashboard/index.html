@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>code-hillclimb</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230d1424'/%3E%3Cpath d='M6 24l7-12 5 7 3-5 5 10' fill='none' stroke='%2338bdf8' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><path d="M4 25l8-14 5 8 4-6 7 12" /></svg>
+      <div>
+        <h1 dir="ltr">code-hillclimb</h1>
+        <p id="project" dir="auto"></p>
+      </div>
+    </div>
+    <div class="actions">
+      <span id="connection" class="badge" role="status"><i aria-hidden="true"></i><b></b></span>
+      <button id="demo" class="button button--accent" type="button"></button>
+      <button id="language" class="button" type="button"></button>
+    </div>
+  </header>
+
+  <main>
+    <section class="kpis" data-t-label="kpis">
+      <div class="kpi"><span data-t="kpi_total"></span><strong id="kpi-total">0</strong></div>
+      <div class="kpi" data-tone="ok"><span data-t="kpi_passed"></span><strong id="kpi-passed">0</strong></div>
+      <div class="kpi" data-tone="bad"><span data-t="kpi_failed"></span><strong id="kpi-failed">0</strong></div>
+      <div class="kpi"><span data-t="kpi_speed"></span><strong id="kpi-speed">—</strong></div>
+      <div class="kpi"><span data-t="kpi_last"></span><strong id="kpi-last">—</strong></div>
+    </section>
+
+    <div class="tabs" role="tablist" data-t-label="tabs">
+      <button type="button" role="tab" id="tab-flow" aria-controls="panel-flow" data-t="tab_flow"></button>
+      <button type="button" role="tab" id="tab-gate" aria-controls="panel-gate" data-t="tab_gate"></button>
+      <button type="button" role="tab" id="tab-workbench" aria-controls="panel-workbench" data-t="tab_workbench"></button>
+      <button type="button" role="tab" id="tab-agents" aria-controls="panel-agents" data-t="tab_agents"></button>
+    </div>
+
+    <section id="panel-flow" class="panel" role="tabpanel" aria-labelledby="tab-flow">
+      <div class="card card--stage">
+        <div class="card-head">
+          <h2 data-t="flow_title"></h2>
+          <p data-t="flow_hint"></p>
+        </div>
+        <div id="pipeline" class="pipeline"></div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2 data-t="activity_title"></h2></div>
+        <ol id="activity" class="activity"></ol>
+      </div>
+    </section>
+
+    <section id="panel-gate" class="panel" role="tabpanel" aria-labelledby="tab-gate" hidden>
+      <div id="gate" class="stack"></div>
+    </section>
+
+    <section id="panel-workbench" class="panel" role="tabpanel" aria-labelledby="tab-workbench" hidden>
+      <div class="filters">
+        <div id="log-filters" class="chips" role="group" data-t-label="filter_status"></div>
+        <input id="log-search" type="search" dir="auto" data-t-label="search" data-t-placeholder="search">
+      </div>
+      <div class="columns">
+        <div class="card">
+          <div class="card-head"><h2 data-t="latency_title"></h2><p data-t="latency_hint"></p></div>
+          <div id="latency"></div>
+        </div>
+        <div class="card">
+          <div class="card-head"><h2 data-t="matrix_title"></h2><p data-t="matrix_hint"></p></div>
+          <div id="matrix" class="scroll"></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-head"><h2 data-t="log_title"></h2></div>
+        <div id="log" class="scroll"></div>
+      </div>
+    </section>
+
+    <section id="panel-agents" class="panel" role="tabpanel" aria-labelledby="tab-agents" hidden>
+      <div id="agents" class="agents"></div>
+      <div class="card">
+        <div class="card-head">
+          <h2 data-t="lessons_title"></h2>
+          <div id="lesson-filters" class="chips" role="group" data-t-label="filter_type"></div>
+        </div>
+        <div id="lessons" class="stack"></div>
+      </div>
+    </section>
+  </main>
+
+  <aside id="drawer" class="drawer" aria-labelledby="drawer-title" inert>
+    <div class="drawer-head">
+      <h2 id="drawer-title"></h2>
+      <button id="drawer-close" class="button" type="button" data-t="close"></button>
+    </div>
+    <div id="drawer-body" class="stack"></div>
+  </aside>
+  <div id="tooltip" class="tooltip" role="tooltip" hidden></div>
+  <noscript>This page needs JavaScript.</noscript>
+</body>
+</html>

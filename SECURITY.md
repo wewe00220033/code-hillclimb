@@ -15,6 +15,7 @@ This is a tool for finding and fixing defects in your own code. Use it on system
 - **This machine only.** `repeater`, `matrix` and the `hurl` adapter refuse any host except `localhost`, `127.0.0.1` and `::1`, unless you name it with `--allow-host`. The repeater and the matrix do not follow redirects.
 - **No shell.** The workbench starts programs from a list of arguments. The gate is the one exception: a check written as text runs in a shell, because you wrote it.
 - **Consent before models.** The `council` and `debate` adapters need `--allow-model-calls` to send code out.
+- **A dashboard that only watches.** It listens on `127.0.0.1`, refuses other host names, answers only `GET`, and has no address that runs a command or changes a file. It has no password, so any program on your machine can read it while it runs.
 - **Your files.** Snapshots are written only to a new or empty folder, and leave out `.env` files, keys and agent settings.
 
 ## What does not protect you

@@ -10,6 +10,7 @@
 import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { CliError, printJson, runCli, splitList } from './lib/cli.mjs';
+import { watched } from './lib/events.mjs';
 import { appendJsonLine, readJsonLines } from './lib/jsonl.mjs';
 import { containsSecret } from './lib/redact.mjs';
 
@@ -80,10 +81,11 @@ const file = { type: 'string', default: DEFAULT_FILE };
 const FILTERS = { file, type: text, project: text, tag: text };
 
 await runCli(import.meta.url, 'lessons.mjs', {
-  add(args) {
+  async add(args) {
     const { values } = parseArgs({ args, options: { file, type: text, tags: text, project: text, summary: text, fix: text, evidence: text } });
     const { file: target, ...lesson } = values;
-    printJson(addLesson(target, lesson));
+    const describe = ({ type }) => ({ status: 'passed', type });
+    printJson(await watched('lessons', { describe }, () => addLesson(target, lesson)));
   },
   list(args) {
     const { values } = parseArgs({ args, options: FILTERS });
