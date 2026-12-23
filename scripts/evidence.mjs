@@ -172,13 +172,15 @@ function withoutPath(text, project) {
     .reduce((result, item) => result.replaceAll(item, '.'), text);
 }
 
-/** Keep what a check proved. Drop times and hashes, which differ between versions for no useful reason. */
+const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
+
+/** Keep what a check proved. Drop times, hashes and color codes, which add noise or differ between runs. */
 function cleanReport(reportFile, project) {
   const report = readJson(reportFile, 'gate report');
   if (!Array.isArray(report?.checks) || !['passed', 'failed'].includes(report.status)) {
     throw new CliError('--checks needs a gate.mjs report that says passed or failed');
   }
-  const clean = (text = '') => redactText(withoutPath(text, project));
+  const clean = (text = '') => redactText(withoutPath(text.replace(ANSI, ''), project));
   const checks = report.checks.map(({ name, status, failures, stdout, stderr }) => ({ name, status, failures, stdout: clean(stdout), stderr: clean(stderr) }));
   return { status: report.status, failures: report.failures, checks };
 }

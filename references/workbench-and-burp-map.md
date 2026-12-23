@@ -40,6 +40,7 @@ node "<skill>/scripts/logger.mjs" summary
 - **A command can do anything its program can do**, including using the network. Read a spec from someone else before you run it, and run the matrix on a copy or a test database when the target saves data.
 - **Numbers in a JSON body.** `{"age": "{{value}}"}` sends text. To send a raw value, write the body as one string, `"{\"age\": {{value}}}"`, and set the `content-type` header yourself.
 - **HTTP headers cannot carry Arabic text.** `fetch` refuses it, so do not put `{{value}}` in a header for that case.
+- **Negative numbers in `matrix.mjs` (`-1`).** Strict Node `parseArgs` CLIs treat `-1` as an unknown flag unless preceded by `--`. Put `"--"` before `"{{value}}"` in the command list when testing positional CLI arguments.
 - **Masking covers known secret shapes only.** Logs and previews can still hold personal data. Keep `.code-hillclimb/` out of Git.
 - **A saved flow is not masked.** It holds real cookies and tokens. Delete it after use.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## 2.2.0 - not released yet
+## 2.2.0 - 2026-12-23
 
 ### Added
 
@@ -11,11 +11,15 @@
 - A search step before a change of architecture.
 - `orchestrate.mjs status` lists the read-only lanes that can take part in a debate, and the `debate` adapter accepts `--check` to prove them.
 - A written [trial](references/trial-v22.md) on a small project with known defects.
+- `--help` / `-h` on every script (prints the script's own header comment so docs stay in one place).
+- External `verify.json` support in `gate.mjs` (a config can live outside `root` for read-only audits; tampering is still caught by `configSha256`).
 
 ### Fixed
 
 - The `debate` adapter reported success without any review when the skills folder is a link.
 - `failuresPattern` missed a summary that came before a long output, and counted 1 failure.
+- `gate.mjs` now rejects unknown keys in `verify.json` and check entries instead of ignoring typos silently (for example `project`, `locked`, `cmd`, `timoutMs`).
+- `evidence.mjs build` now strips ANSI color codes from `checks.json` so judges read clean text.
 
 ## 2.1.0 - 2026-12-23
 

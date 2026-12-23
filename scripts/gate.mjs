@@ -46,8 +46,18 @@ function assertPattern(check) {
   }
 }
 
+const CONFIG_KEYS = new Set(['root', 'lock', 'checks']);
+const CHECK_KEYS = new Set(['name', 'command', 'timeoutMs', 'cwd', 'failuresPattern']);
+
+function rejectUnknownKeys(object, allowed, label) {
+  if (!object || typeof object !== 'object' || Array.isArray(object)) throw new CliError(`${label} must be a JSON object`);
+  const unknown = Object.keys(object).filter(key => !allowed.has(key));
+  if (unknown.length) throw new CliError(`${label}: unknown key(s): ${unknown.join(', ')} (allowed: ${[...allowed].join(', ')})`);
+}
+
 function validateCheck(check) {
   if (!isText(check?.name)) throw new CliError('every check needs a name');
+  rejectUnknownKeys(check, CHECK_KEYS, `check "${check.name}"`);
   if (!isCommand(check.command)) throw new CliError(`check "${check.name}": command must be text or a list of text`);
   if (check.timeoutMs !== undefined && !(Number.isInteger(check.timeoutMs) && check.timeoutMs > 0)) {
     throw new CliError(`check "${check.name}": timeoutMs must be a positive whole number`);
@@ -59,6 +69,8 @@ function validateCheck(check) {
 export function loadConfig(configPath) {
   const file = path.resolve(configPath);
   const config = readJson(file, 'config');
+  rejectUnknownKeys(config, CONFIG_KEYS, 'config');
+  if (config.root !== undefined && !isText(config.root)) throw new CliError('config "root" must be text');
   if (!Array.isArray(config.lock) || !config.lock.length || !config.lock.every(isText)) {
     throw new CliError('config "lock" must list at least one file or folder');
   }
@@ -66,7 +78,6 @@ export function loadConfig(configPath) {
   config.checks.forEach(validateCheck);
   if (new Set(config.checks.map(check => check.name)).size !== config.checks.length) throw new CliError('check names must be unique');
   const root = path.resolve(path.dirname(file), config.root ?? '.');
-  relativeTo(root, file);
   return { file, root, lock: config.lock, checks: config.checks };
 }
 

@@ -1,6 +1,6 @@
 // Shared command-line helpers for every script.
 import fs from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 /** An expected failure with a message for the user. Any other error is a bug and keeps its stack trace. */
 export class CliError extends Error {
@@ -56,13 +56,31 @@ export function wholeNumber(value, flagName, min = 1) {
 /** Split "a, b" into its non-empty parts. */
 export const splitList = (text = '') => text.split(',').map(item => item.trim()).filter(Boolean);
 
+/** Print the leading comment header of a script when asked for --help or -h, so docs stay in one place. */
+function headerHelp(moduleUrl, fallback) {
+  const lines = fs.readFileSync(fileURLToPath(moduleUrl), 'utf8').split(/\r?\n/);
+  const block = [];
+  for (const line of lines) {
+    if (line.startsWith('#!')) continue;
+    if (!line.startsWith('//')) break;
+    block.push(line.replace(/^\/\/ ?/, ''));
+  }
+  return block.length ? block.join('\n') : fallback;
+}
+
 /** Run a command table when the module is the entry point. Importing the module runs nothing. */
 export async function runCli(moduleUrl, name, commands) {
   const entry = process.argv[1];
   if (!entry || !fs.existsSync(entry) || pathToFileURL(fs.realpathSync(entry)).href !== moduleUrl) return;
   const [command, ...args] = process.argv.slice(2);
+  const usage = `usage: ${name} ${Object.keys(commands).join(' | ')}`;
+  if (command === '--help' || command === '-h') {
+    console.log(headerHelp(moduleUrl, usage));
+    process.exitCode = 0;
+    return;
+  }
   try {
-    if (!Object.hasOwn(commands, command ?? '')) throw new CliError(`usage: ${name} ${Object.keys(commands).join(' | ')}`);
+    if (!Object.hasOwn(commands, command ?? '')) throw new CliError(usage);
     process.exitCode = (await commands[command](args)) ?? 0;
   } catch (error) {
     const badFlag = String(error.code).startsWith('ERR_PARSE_ARGS');
