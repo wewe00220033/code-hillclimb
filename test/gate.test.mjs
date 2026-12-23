@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { loadConfig } from '../scripts/gate.mjs';
 
 const script = fileURLToPath(new URL('../scripts/gate.mjs', import.meta.url));
 const NODE = process.execPath;
@@ -177,6 +178,14 @@ test('verify: failuresPattern counts failures, even when the tool exits 0', t =>
   assert.equal(json.failures, 3);
 });
 
+test('verify: counts failures from a summary that comes before a long output, and still trims the report', t => {
+  const command = [NODE, '-e', "console.log('14 failed'); console.log('detail '.repeat(5000)); process.exitCode = 1"];
+  const { config, lock } = locked(t, { checks: [{ name: 'long', command, failuresPattern: '(\\d+) failed' }] });
+  const { json } = run('verify', config, lock);
+  assert.equal(json.failures, 14);
+  assert.equal(json.checks[0].stdout.length, 8000);
+});
+
 test('lock: is replaced only with a reason', t => {
   const { config, lock } = locked(t);
   const refused = run('lock', config, lock);
@@ -232,4 +241,56 @@ test('snapshot: refuses overlapping folders and a folder that already holds file
   write(base, { 'busy/keep.txt': 'mine' });
   assert.match(run('snapshot', root, path.join(base, 'busy')).stderr, /new or empty/);
   assert.equal(fs.readFileSync(path.join(base, 'busy/keep.txt'), 'utf8'), 'mine');
+});
+
+/** A copy the way a climb makes it: a Git repository whose last commit is the last kept version. */
+function committed(t) {
+  const setup = locked(t);
+  const git = (...args) => assert.equal(spawnSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.com', '-c', 'core.autocrlf=false', ...args], { cwd: setup.root }).status, 0);
+  git('init', '-q');
+  git('add', '-A');
+  git('commit', '-qm', 'start');
+  return { ...setup, git, check: (...flags) => run('verify', setup.config, setup.lock, ...flags) };
+}
+
+const BIGGER = 'const sum = (a, b) => a + b;\n// one\n// two\nmodule.exports = sum;\n';
+
+test('verify --expect: warns about a change that outgrew the request, and leaves the result alone', t => {
+  const { root, check } = committed(t);
+  write(root, { 'src/add.cjs': BIGGER, 'src/extra/helper.cjs': 'one\ntwo', 'src/extra/usual.cjs': 'one\ntwo\n', '.code-hillclimb/rounds.md': 'notes\n' });
+  const { code, json, stderr } = check('--expect', 'src/add.cjs', '--expect-lines', '2');
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(json.change, { base: 'HEAD', added: 8, removed: 1, files: ['src/add.cjs', 'src/extra/helper.cjs', 'src/extra/usual.cjs'] });
+  assert.deepEqual(json.warnings, ['changed but not named in the request: src/extra/helper.cjs, src/extra/usual.cjs', '8 lines added, 2 expected']);
+});
+
+test('verify --expect: a change inside the request has no warnings, and --base looks further back', t => {
+  const { root, git, check } = committed(t);
+  write(root, { 'src/add.cjs': BIGGER });
+  assert.deepEqual(check('--expect', '.\\src\\', '--expect-lines', '4').json.warnings, []);
+  assert.deepEqual(check('--expect', 'docs,.', '--expect-lines', '3').json.warnings, ['4 lines added, 3 expected']);
+  git('commit', '-qam', 'step');
+  assert.deepEqual(check('--expect', 'docs,src').json.change.files, []);
+  assert.deepEqual(check('--expect', 'src', '--base', 'HEAD~1').json.change.files, ['src/add.cjs']);
+});
+
+test('verify --expect: a broken config is still tampering', t => {
+  const { config, check } = committed(t);
+  fs.writeFileSync(config, JSON.stringify({ lock: ['test'], checks: [] }));
+  assert.equal(check('--expect', 'src').code, 3);
+});
+
+test('verify --expect: says what it needs instead of guessing', t => {
+  const { config, lock } = locked(t);
+  const outsideGit = run('verify', config, lock, '--expect', 'src');
+  assert.equal(outsideGit.code, 2);
+  assert.match(outsideGit.stderr, /--expect compares with a Git commit/);
+  assert.match(run('verify', config, lock, '--expect-lines', '5').stderr, /needs --expect/);
+});
+
+test('examples: every gate config in assets is valid', () => {
+  const assets = fileURLToPath(new URL('../assets/', import.meta.url));
+  const configs = fs.readdirSync(assets).filter(name => /^(verify|holdout|mutation)\.example\.json$/.test(name));
+  assert.equal(configs.length, 3);
+  for (const name of configs) assert.ok(loadConfig(path.join(assets, name)).checks.length, name);
 });

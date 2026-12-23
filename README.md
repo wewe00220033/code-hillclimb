@@ -39,7 +39,7 @@ Use code-hillclimb on this project. Gate only, no model calls.
 - `adaptive`: picks the lightest mode that fits. This is the default.
 - `gate-only`: locked checks and a caller check. No model calls.
 - `guard-only`: code, test and documentation rules.
-- `debate`: two models argue over the diff. 3 calls.
+- `debate`: two models argue over the diff. 3 calls. `status` lists the lanes that can take part.
 - `council-review`: one blind score from three judges. 3 calls.
 - `full-climb`: the gate, then up to three blind rounds. Up to 24 calls, plus retries and swap checks.
 
@@ -51,6 +51,20 @@ node scripts/gate.mjs verify .code-hillclimb/verify.json ../gate.lock.json
 ```
 
 `verify` exits with 0 for passed, 1 for failed, 2 for bad input and 3 when a locked file changed.
+
+Add `--expect src/cart.mjs --expect-lines 20` to get a warning when a change went past the request. It compares with the last Git commit, and never changes the result.
+
+## Stronger proof for risky files
+
+- **Hidden tests.** An agent can fit its code to the tests it can read. `holdout` runs tests kept outside the project, in a throwaway copy, and prints only `passed`, `failed` or `tampered`. It is separation, not a sandbox.
+- **Mutation testing.** StrykerJS or mutmut breaks the code on purpose and shows which breaks your tests miss. Ready examples, nothing built in.
+
+```text
+node scripts/gate.mjs lock ../private/holdout/holdout.json ../private/holdout/lock.json
+node scripts/gate.mjs holdout ../private/holdout/holdout.json ../private/holdout/lock.json . --report ../private/report.json
+```
+
+How to set them up, and what they do not stop: [stronger proof](references/stronger-proof.md). What they found in one small project: [trial](references/trial-v22.md).
 
 ## Workbench
 
@@ -130,6 +144,12 @@ The council, debate and guard modes use other skills: [design-hillclimb](https:/
 - `debate`: موديل يراجع التعديل، وموديل تاني يحاول يثبت إن كلامه غلط.
 - `council-review`: درجة من 3 حكام مايعرفوش رأي بعض.
 - `full-climb`: البوابة الأول، وبعدها لحد 3 جولات تحكيم.
+
+**اختبارات مخفية:** اختبارات بره المشروع الوكيل اللي بيكتب الكود مابيشوفهاش، وبيوصله «نجح» أو «فشل» وبس. ده فصل مش حماية كاملة.
+
+**قوة الاختبارات:** StrykerJS أو mutmut بيكسروا الكود عن قصد في الملفات الحساسة، عشان تعرف اختباراتك بتاخد بالها ولا لأ.
+
+**تعديل على قد المطلوب:** مفيش إصلاح من غير اختبار فاشل يثبته، وتحذير لوحده لو التعديل عدّى الملفات أو السطور المتفق عليها.
 
 **ورشة الفحص:** تعيد أي طلب أو أمر بتغيير بسيط، وتقارن قبل وبعد، وتجرّب 10 حالات حافة. طلبات HTTP بتفضل على جهازك إلا لو سمحت بغير كده.
 

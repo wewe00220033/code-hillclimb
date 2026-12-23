@@ -1,0 +1,11 @@
+{
+  "root": "..",
+  "lock": ["stryker.config.json", "test"],
+  "checks": [
+    {
+      "name": "mutation score of the risky files",
+      "command": "npx --no-install stryker run",
+      "timeoutMs": 1800000
+    }
+  ]
+}

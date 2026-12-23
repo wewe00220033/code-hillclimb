@@ -17,7 +17,7 @@ Nothing is copied or edited. The tools are called where they are installed.
 
 - **design-hillclimb** (`council.mjs`): blind scoring, noise, comparison. It accepts any folder of files, so it works on code unchanged. Only the briefs are new.
 - **delegate-skills**: reaches the judges in read-only mode. `council.mjs` calls it.
-- **review-skills** (`debate-review --local`): the debate mode. Needs two lanes, `review-main` and `review-debate`, made with `delegate-setup`.
+- **review-skills** (`debate-review --local`): the debate mode. Needs [two read-only lanes](subagents-and-adapters.md#the-debate-lanes) from `delegate-setup`.
 - **guard-skills**: `clean-code-guard`, `test-guard`, `docs-guard`.
 - **code-review-graph**: finds the callers a change affects. The script looks in the `CODE_REVIEW_GRAPH` environment variable (a full path), then `PATH`.
 - **gitleaks**: looks for secrets before code is sent out.
@@ -31,7 +31,7 @@ It is the closest existing tool (MIT), and its ideas shaped this gate: locked ch
 1. `climb.py` imports `fcntl` and uses `os.killpg`. Neither exists on Windows. Its own tests run on Ubuntu and macOS only.
 2. It undoes a step with `git reset --hard` and `git clean -fdq` in the working folder. That deletes files Git does not track.
 
-It still does more than this skill in some areas: several repositories at once, paired timing runs, and hidden holdout checks. On macOS, Linux or WSL it may be the better choice for speed goals.
+It still does more than this skill in some areas: several repositories at once, and paired timing runs. On macOS, Linux or WSL it may be the better choice for speed goals.
 
 ## What the lock can and cannot do
 

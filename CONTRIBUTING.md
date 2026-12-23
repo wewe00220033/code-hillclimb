@@ -13,6 +13,7 @@ Small, proven changes are welcome. For a new feature, open an issue first.
 - **Works everywhere.** Do not assume a tool is installed, a path separator or a home folder. Skip a test, with a reason, when it needs one system.
 - **No secrets and no personal paths.** Not in code, tests, examples or screenshots. Run `gitleaks dir . --redact` before you push. Test tokens must be obviously fake and built in code, such as `` `ghp_${'a'.repeat(30)}` ``.
 - **Reuse first.** Call an installed tool through an adapter instead of copying it.
+- **No fix without proof.** A review comment needs a failing test before it changes code.
 - **Safe by default.** Anything that reaches another host, edits files or calls a model needs an explicit flag.
 
 ## Style

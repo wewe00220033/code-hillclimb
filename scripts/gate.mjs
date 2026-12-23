@@ -1,19 +1,28 @@
 #!/usr/bin/env node
-// gate.mjs: the deterministic gate. No models, no network, no Git commands.
+// gate.mjs: the deterministic gate. No models and no network.
 //
 //   lock     <config.json> <lock.json> [--relock "why"]    hash the config and every locked file
 //   verify   <config.json> <lock.json> [--report out.json] check the hashes, then run every check
+//            [--expect <files>] [--expect-lines n] [--base <commit>]   warn when the change is bigger than the request
+//   holdout  <config.json> <lock.json> <project> [--report private.json]
+//                                                          run tests the builder never sees, and print only the result
 //   snapshot <src-dir> <dst-dir>                           copy a project to a new, isolated folder
 //
-// Exit codes: 0 passed, 1 a check failed, 2 bad input, 3 a locked file changed.
+// Only --expect uses Git, and only to read. Exit codes: 0 passed, 1 a check failed, 2 bad input, 3 a locked file changed.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { CliError, printJson, readJson, requirePositionals, runCli } from './lib/cli.mjs';
+import { changeWarnings, measureChange } from './lib/change.mjs';
+import { CliError, printJson, readJson, requirePositionals, runCli, splitList, wholeNumber } from './lib/cli.mjs';
 import { runProcess } from './lib/process.mjs';
 
 const EXIT = { passed: 0, failed: 1, tampered: 3 };
+// A summary can come before a long list of details, so failures are counted in far more output than the report keeps.
+const COUNTED_OUTPUT = 5_000_000;
+const REPORTED_OUTPUT = 8_000;
+const SHELL_FOLDERS = ['PWD', 'OLDPWD', 'INIT_CWD'];
 
 const GENERATED = new Set(['.git', 'node_modules', '__pycache__', '.pytest_cache', '.venv', 'venv']);
 const AGENT_CONFIG = new Set(['.claude', '.codex', '.cursor', '.gemini', '.opencode', 'opencode.json', 'opencode.jsonc', '.mcp.json']);
@@ -155,10 +164,12 @@ function statusOf({ error, timedOut, failures }) {
 async function runCheck(check, root) {
   const started = Date.now();
   const cwd = path.resolve(root, check.cwd ?? '.');
-  const result = await runProcess(check.command, { cwd, timeoutMs: check.timeoutMs });
+  const result = await runProcess(check.command, { cwd, timeoutMs: check.timeoutMs, maxOutput: COUNTED_OUTPUT });
   const failures = countFailures(check, result);
   const { timedOut, ...run } = result;
-  return { name: check.name, status: statusOf({ error: run.error, timedOut, failures }), failures, durationMs: Date.now() - started, ...run };
+  const [stdout, stderr] = [run.stdout, run.stderr].map(output => output.slice(-REPORTED_OUTPUT));
+  const status = statusOf({ error: run.error, timedOut, failures });
+  return { name: check.name, status, failures, durationMs: Date.now() - started, ...run, stdout, stderr };
 }
 
 /** One at a time: checks often share build folders, ports or a database. */
@@ -168,8 +179,14 @@ async function runChecks(config) {
   return results;
 }
 
+/** The change is measured before the checks run, because a check can write files of its own. */
+async function compareWithRequest(root, { base, expect, expectLines }) {
+  const change = await measureChange(root, base);
+  return { change, warnings: changeWarnings(change, { expect, expectLines }) };
+}
+
 /** Hashes are checked before the checks run, and again after, because a check can rewrite a locked file. */
-export async function verify(configPath, lockPath) {
+export async function verify(configPath, lockPath, request) {
   const lock = loadLock(lockPath);
   const lockSha256 = sha256(lockPath);
   if (!fs.existsSync(configPath)) throw new CliError(`config not found: ${configPath}`);
@@ -179,11 +196,12 @@ export async function verify(configPath, lockPath) {
   const config = loadConfig(configPath);
   const before = changesSince(lock, config.root);
   if (hasChanges(before)) return { status: 'tampered', lockSha256, changes: before, checks: [] };
+  const growth = request && await compareWithRequest(config.root, request);
   const checks = await runChecks(config);
   const changes = changesSince(lock, config.root);
   const failures = checks.reduce((sum, check) => sum + check.failures, 0);
   if (hasChanges(changes)) return { status: 'tampered', lockSha256, changes, failures, checks };
-  return { status: failures ? 'failed' : 'passed', lockSha256, failures, checks };
+  return { status: failures ? 'failed' : 'passed', lockSha256, failures, checks, ...growth };
 }
 
 // ---------- snapshot ----------
@@ -233,9 +251,13 @@ function copyTree(from, to, base, result) {
   }
 }
 
+function requireFolder(dir) {
+  if (!fs.existsSync(dir) || !fs.statSync(dir).isDirectory()) throw new CliError(`source folder not found: ${dir}`);
+}
+
 /** Only ever reads the source and only ever writes to a new or empty target. */
 export function snapshot(sourceDir, targetDir) {
-  if (!fs.existsSync(sourceDir) || !fs.statSync(sourceDir).isDirectory()) throw new CliError(`source folder not found: ${sourceDir}`);
+  requireFolder(sourceDir);
   const source = fs.realpathSync.native(sourceDir);
   const target = realTarget(path.resolve(targetDir));
   if (isInside(source, target) || isInside(target, source)) throw new CliError('the source and the snapshot must not contain each other');
@@ -245,21 +267,94 @@ export function snapshot(sourceDir, targetDir) {
   return result;
 }
 
+// ---------- holdout ----------
+
+/** Compares real locations, so a link inside the project cannot make the hidden files look far away. */
+function requireApart(projectDir, target, label) {
+  const [project, other] = [projectDir, target].map(item => realTarget(path.resolve(item)));
+  if (isInside(project, other) || isInside(other, project)) throw new CliError(`${label} must be outside the project, away from the builder`);
+}
+
+/** Puts the config and the locked files next to the copied code, where they sit next to their own config. */
+function addHiddenFiles(root, copy, names) {
+  for (const name of names) {
+    fs.mkdirSync(path.dirname(path.join(copy, name)), { recursive: true });
+    fs.copyFileSync(path.join(root, name), path.join(copy, name));
+  }
+}
+
+/** A program that a check left running can hold files open, and then Windows refuses to delete them. */
+function removeCopy(copy) {
+  try {
+    fs.rmSync(copy, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch (error) {
+    console.error(`gate.mjs: a copy of the hidden tests is still there (${error.code}). Delete it: ${copy}`);
+  }
+}
+
+/**
+ * Runs hidden tests in a throwaway copy of the project. The originals are only read, and neither the project
+ * nor the tested program is told where they are.
+ */
+export async function holdout(configPath, lockPath, projectDir) {
+  const { file, root } = loadConfig(configPath);
+  const folder = path.basename(path.dirname(file));
+  if (root !== path.dirname(path.dirname(file))) throw new CliError('a holdout config needs "root": ".."');
+  const lock = loadLock(lockPath);
+  if (!Object.keys(lock.files).every(name => name.startsWith(`${folder}/`))) throw new CliError(`a holdout may lock only files in its own folder: ${folder}`);
+  requireApart(projectDir, path.dirname(file), 'the holdout folder');
+  requireApart(projectDir, lockPath, 'the holdout lock');
+  const changes = changesSince(lock, root);
+  if (hasChanges(changes)) return { status: 'tampered', changes, checks: [] };
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-'));
+  // An interrupt ends this script at once, without reaching "finally".
+  const cleanUp = () => removeCopy(temporary);
+  process.once('exit', cleanUp);
+  try {
+    const copy = path.join(temporary, 'project');
+    snapshot(projectDir, copy);
+    if (fs.existsSync(path.join(copy, folder))) throw new CliError(`the project has its own ${folder}. Give the holdout folder another name.`);
+    const config = path.relative(root, file);
+    addHiddenFiles(root, copy, [config, ...Object.keys(lock.files)]);
+    return await verify(path.join(copy, config), lockPath);
+  } finally {
+    process.off('exit', cleanUp);
+    cleanUp();
+  }
+}
+
 // ---------- commands ----------
+
+const text = { type: 'string' };
 
 await runCli(import.meta.url, 'gate.mjs', {
   lock(args) {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { relock: { type: 'string' } } });
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { relock: text } });
     const [config, lock] = requirePositionals(positionals, ['config.json', 'lock.json']);
     const { files, reason } = createLock(config, lock, values.relock);
     printJson({ status: 'locked', lock: path.resolve(lock), lockSha256: sha256(lock), reason, files: Object.keys(files) });
   },
   async verify(args) {
-    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { report: { type: 'string' } } });
+    const options = { report: text, expect: { type: 'string', multiple: true }, 'expect-lines': text, base: { type: 'string', default: 'HEAD' } };
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options });
     const [config, lock] = requirePositionals(positionals, ['config.json', 'lock.json']);
-    const report = await verify(config, lock);
+    const request = { base: values.base, expect: (values.expect ?? []).flatMap(splitList), expectLines: wholeNumber(values['expect-lines'], '--expect-lines', 0) };
+    if (!request.expect.length && request.expectLines !== undefined) throw new CliError('--expect-lines needs --expect with the files of the request');
+    const report = await verify(config, lock, request.expect.length ? request : undefined);
     if (values.report) writeJson(values.report, report);
     printJson(report);
+    return EXIT[report.status];
+  },
+  /** Prints the status alone. Names, output and even the number of failures would help a builder guess the tests. */
+  async holdout(args) {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { report: text } });
+    const [config, lock, project] = requirePositionals(positionals, ['config.json', 'lock.json', 'project']);
+    if (values.report) requireApart(project, values.report, 'the holdout report');
+    // Shells and npm export the folder they were started in, and a check would inherit it.
+    SHELL_FOLDERS.forEach(name => delete process.env[name]);
+    const report = await holdout(config, lock, project);
+    if (values.report) writeJson(values.report, report);
+    printJson({ status: report.status });
     return EXIT[report.status];
   },
   snapshot(args) {

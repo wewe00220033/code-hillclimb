@@ -6,7 +6,7 @@
 node "<skill>/scripts/orchestrate.mjs" route --changed src/a.py tests/test_a.py --risk high --budget standard --has-tests --has-debate --has-council
 ```
 
-Pass a `--has-*` flag only if `status` shows the tool as ready. The rules, in order:
+Pass a `--has-*` flag only if `status` shows the tool as ready, or, for the debate, if [`--check` passed](subagents-and-adapters.md#the-debate-lanes). The rules, in order:
 
 1. Only documents changed: `guard-only`.
 2. Minimal budget: `gate-only` with tests, `guard-only` without.

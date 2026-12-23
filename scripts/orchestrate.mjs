@@ -136,6 +136,22 @@ function readLanes(output) {
   }
 }
 
+const reviewer = ({ implementer, model }) => (model ? `${implementer}/${model}` : implementer);
+
+/** The two usual lanes are ready to use. Otherwise name the user's own read-only lanes, and leave the choice to the user. */
+function laneStatus(lanes) {
+  const missing = DEBATE_LANES.filter(lane => !Object.hasOwn(lanes, lane));
+  if (!missing.length) return { ready: true, detail: `lanes configured: ${DEBATE_LANES.map(lane => reviewer(lanes[lane])).join(' and ')}` };
+  const readOnly = Object.entries(lanes).filter(([, lane]) => lane.readOnly);
+  const detail = `installed, but missing lanes: ${missing.join(', ')}`;
+  if (new Set(readOnly.map(([, lane]) => reviewer(lane))).size < 2) return { ready: false, detail };
+  return {
+    ready: false,
+    detail: `${detail}. Or choose two of your read-only lanes with --main-lane and --debate-lane, and prove them with --check`,
+    lanes: Object.fromEntries(readOnly.map(([name, lane]) => [name, reviewer(lane)])),
+  };
+}
+
 function debateStatus() {
   const script = findDebate();
   const config = findSkillFile('delegate-setup', 'scripts', 'config.mjs');
@@ -144,8 +160,7 @@ function debateStatus() {
   if (result.status !== 0) return { ready: false, detail: `could not read the lanes: ${result.error?.message ?? result.stderr.trim()}` };
   const lanes = readLanes(result.stdout);
   if (!lanes) return { ready: false, detail: 'could not read the lanes: delegate-setup did not answer with JSON' };
-  const missing = DEBATE_LANES.filter(lane => !Object.hasOwn(lanes, lane));
-  return { ready: !missing.length, detail: missing.length ? `installed, but missing lanes: ${missing.join(', ')}` : 'lanes configured', path: script };
+  return { ...laneStatus(lanes), path: script };
 }
 
 function guardStatus() {

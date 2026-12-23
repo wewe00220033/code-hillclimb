@@ -114,6 +114,25 @@ test('status: reports every tool with a reason', () => {
   }
 });
 
+test('status: names the lanes that can debate, and leaves the choice to the user', t => {
+  const root = tempDir(t);
+  const debate = lanes => {
+    const files = { 'debate-review/scripts/review-pr.mjs': '', 'delegate-setup/scripts/config.mjs': `console.log(${JSON.stringify(JSON.stringify({ lanes }))})` };
+    for (const [name, content] of Object.entries(files)) {
+      fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+      fs.writeFileSync(path.join(root, name), content);
+    }
+    return JSON.parse(node(script, ['status'], { DELEGATE_SKILLS_DIR: root }).stdout)['debate-review'];
+  };
+  const judges = { a: { implementer: 'x', model: 'm1', readOnly: true }, b: { implementer: 'x', model: 'm2', readOnly: true } };
+  const usual = debate({ 'review-main': { implementer: 'x' }, 'review-debate': { implementer: 'y', model: 'm' } });
+  assert.deepEqual([usual.ready, usual.detail, usual.lanes], [true, 'lanes configured: x and y/m', undefined]);
+  const own = debate({ ...judges, writer: { implementer: 'y', model: 'm3' } });
+  assert.deepEqual([own.ready, own.lanes], [false, { a: 'x/m1', b: 'x/m2' }]);
+  assert.match(own.detail, /--main-lane and --debate-lane/);
+  assert.equal(debate({ a: judges.a, twin: judges.a }).lanes, undefined);
+});
+
 // ---------- against the real council.mjs, in manual mode, so no model is called ----------
 
 const KEYS = 'correctness,wiring,reliability,boundaries,tests';

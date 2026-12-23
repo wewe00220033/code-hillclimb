@@ -18,12 +18,14 @@ Code has a ground truth: it runs or it does not. So proof comes first and opinio
 
 Ask once, together, for what you cannot find out: the scope, the settled decisions, the budget, and permission to send code to outside models.
 
+Before you change the architecture or add a tool, look for one that exists: use the `src-list-search` skill if it is installed, otherwise search GitHub, Hugging Face papers and issue trackers. If another of your agents has live web access and you do not, it searches, and you build and test. Open the source of a claim before you rely on it.
+
 ## Modes
 
 - **adaptive** (default): let `route` pick the lightest mode that fits the files, risk, budget and tools. Move up only when the lighter mode leaves a real question open.
 - **gate-only**: locked checks plus a caller check. No model calls.
 - **guard-only**: apply `clean-code-guard` to code, `test-guard` to tests, `docs-guard` to documents. Use it when there is nothing to lock yet. For behaviour, write a failing test next.
-- **debate**: run `debate-review --local`. One model reviews the diff, another tries to refute it. Needs the `review-main` and `review-debate` lanes.
+- **debate**: run `debate-review --local` through the `debate` adapter. One model reviews the diff, another tries to refute it. Needs two read-only lanes. `status` lists the ones you have: see [the debate lanes](references/subagents-and-adapters.md#the-debate-lanes).
 - **council-review**: one blind score from three judges through `council.mjs`. Report it and stop. No edits.
 - **full-climb**: the gate until it is clean, then a blind council. For risky changes with tests and a deep budget.
 
@@ -42,6 +44,20 @@ node "<skill>/scripts/gate.mjs" verify <verify.json> <lock.json> --report <repor
 - Include one real run of each entry point. A passing import or compile check does not prove a caller still works.
 - Exit 3 means a locked file changed. Restore it. Relock only when the user agrees the check itself was wrong.
 - For half-finished edits, run `code-review-graph build`, then `detect-changes --base <ref>`, and open **every** affected caller, including those in files you did not touch.
+
+For the few files where a mistake is expensive, add [stronger proof](references/stronger-proof.md):
+
+- **Hidden tests**: `gate.mjs holdout` runs tests that the builder never sees and prints only `passed`, `failed` or `tampered`. Someone else writes them from the specification, keeps them outside the project and runs them. If you are the builder, do not look for them.
+- **Mutation testing**: StrykerJS or mutmut as a gate check of its own, to show whether the tests notice broken code.
+
+## Keep changes small
+
+Reviews always find something to say. Code that grows with every comment gets harder to trust, not easier.
+
+- **No fix without proof.** Change code for a finding only after a test or a check fails because of it. If you cannot make one fail, write the finding down as unproven and leave the code alone.
+- **Name the change first.** List the files you expect to touch, then run `verify` with `--expect <files>`, and `--expect-lines <n>` if the size is clear. It compares with the last Git commit, or with `--base <commit>`, and the report warns when the change went past that. Take the extra part out, or say why it is needed.
+- **No guard for a case that cannot happen**, no option nobody asked for, and no second layer around a check that already works. Prefer to delete.
+- **One review per change.** Review again only if the first review led to a proven fix.
 
 ## The workbench (v2)
 
@@ -73,7 +89,7 @@ Details: [workbench and Burp map](references/workbench-and-burp-map.md), [sub-ag
 **Layer 1: proof.**
 
 1. Turn every known defect into a failing test. Lock. Run `verify` for the baseline.
-2. Make one change for one reason, then `verify`.
+2. Make one change for one reason, then `verify --expect <its files>`.
 3. Keep it if `failures` went down and nothing that passed now fails. Commit it in the copy. Otherwise restore the last kept commit in the copy.
 4. Log every step in `.code-hillclimb/rounds.md`.
 5. Stop at zero failures, or after **5 steps in a row without a gain**. If you stop with failures left, report what blocks you. Do not start the council on a failing gate.

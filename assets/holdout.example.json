@@ -1,0 +1,16 @@
+{
+  "root": "..",
+  "lock": ["holdout/tests"],
+  "checks": [
+    {
+      "name": "install",
+      "command": "npm ci --ignore-scripts --no-audit --no-fund",
+      "timeoutMs": 300000
+    },
+    {
+      "name": "hidden tests",
+      "command": ["node", "--test", "holdout/tests/cart.test.mjs"],
+      "timeoutMs": 120000
+    }
+  ]
+}

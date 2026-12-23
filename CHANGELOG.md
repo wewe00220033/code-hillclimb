@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.2.0 - not released yet
+
+### Added
+
+- `gate.mjs holdout`: runs tests that the builder never sees, in a throwaway copy, and prints only `passed`, `failed` or `tampered`.
+- `gate.mjs verify --expect`: warns when a change went past the files or the number of lines in the request.
+- Mutation testing as an optional gate check, with an example for StrykerJS and instructions for mutmut.
+- "Keep changes small" in the skill: no fix without a failing test, no guard for a case that cannot happen, one review per change.
+- A search step before a change of architecture.
+- `orchestrate.mjs status` lists the read-only lanes that can take part in a debate, and the `debate` adapter accepts `--check` to prove them.
+- A written [trial](references/trial-v22.md) on a small project with known defects.
+
+### Fixed
+
+- The `debate` adapter reported success without any review when the skills folder is a link.
+- `failuresPattern` missed a summary that came before a long output, and counted 1 failure.
+
 ## 2.1.0 - 2026-12-23
 
 ### Added

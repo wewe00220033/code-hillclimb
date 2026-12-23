@@ -364,13 +364,23 @@ test('adapters: refuse unsafe arguments before looking for the tool', () => {
     [['hurl', '--', '--proxy', 'localhost:1', 'a.hurl'], /--proxy/],
     [['council', '--', 'score', 'dir'], /--allow-model-calls/],
     [['debate', '--', '--local'], /--allow-model-calls/],
-    [['debate', '--allow-model-calls', '--', '12'], /only with --local/],
+    [['debate', '--allow-model-calls', '--', '12'], /only with --local or --check/],
   ];
   for (const [args, message] of cases) {
     const { code, stderr } = cli('adapters', 'run', ...args);
     assert.equal(code, 2, args.join(' '));
     assert.match(stderr, message);
   }
+});
+
+test('adapters: a script behind a linked skills folder really runs', t => {
+  const dir = tempDir(t);
+  const guarded = "import { fileURLToPath } from 'node:url';\nimport path from 'node:path';\nif (path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) console.log('it ran');\n";
+  save(dir, 'real/debate-review/scripts/review-pr.mjs', guarded);
+  fs.mkdirSync(path.join(dir, 'skills'));
+  fs.symlinkSync(path.join(dir, 'real', 'debate-review'), path.join(dir, 'skills', 'debate-review'), 'junction');
+  const { stdout } = cliWith({ DELEGATE_SKILLS_DIR: path.join(dir, 'skills') }, 'adapters', 'run', 'debate', '--allow-model-calls', '--', '--check');
+  assert.equal(JSON.parse(stdout).stdout.trim(), 'it ran');
 });
 
 test('adapters: a missing tool is reported, and CODE_REVIEW_GRAPH can name one', () => {

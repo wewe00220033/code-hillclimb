@@ -2,6 +2,8 @@
 
 Date: 2026-12-23.
 
+Later: hidden tests were added in 2.2, with a live search. See [stronger proof](stronger-proof.md) and the [trial](trial-v22.md).
+
 **This audit had no live search.** Web search, the browser and command-line requests were all closed in the session that wrote it. It rests on a line-by-line read of this skill's own scripts, and on sources opened earlier, during the research for 1.0 and 2.0. Nothing here says that a source has no better idea. It says what was checked.
 
 ## Sources

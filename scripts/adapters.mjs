@@ -93,14 +93,17 @@ function councilArgs(args, { allowModelCalls }) {
 }
 
 function debateArgs(args, { allowModelCalls }) {
-  if (!args.includes('--local')) throw new CliError('debate runs only with --local here, so that it never works on a pull request');
+  if (!args.includes('--local') && !args.includes('--check')) {
+    throw new CliError('debate runs only with --local or --check here, so that it never works on a pull request');
+  }
   requireModelConsent(allowModelCalls);
   return args;
 }
 
 // ---------- the adapters ----------
 
-const nodeScript = script => script && [process.execPath, script];
+/** The real file, because a script reached through a linked skills folder may not see that it was started, and then does nothing. */
+const nodeScript = script => script && [process.execPath, fs.realpathSync(script)];
 const program = file => file && [file];
 
 /** `find` returns the start of the command, or null when the tool is missing. `prepare` checks and completes the arguments. */
@@ -179,8 +182,8 @@ const ADAPTERS = {
     find: () => nodeScript(findDebate()),
     prepare: debateArgs,
     timeoutMs: MODEL_TIMEOUT_MS,
-    rules: 'Local diff only. Needs the review-main and review-debate lanes: check "orchestrate.mjs status".',
-    example: 'run debate --allow-model-calls -- --local --base main',
+    rules: 'Local diff only. Needs two read-only lanes: "orchestrate.mjs status" lists them. Prove them once with --check instead of --local.',
+    example: 'run debate --allow-model-calls -- --local --base main --main-lane <lane> --debate-lane <lane>',
   },
 };
 

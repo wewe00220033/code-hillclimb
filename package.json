@@ -1,6 +1,6 @@
 {
   "name": "code-hillclimb",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "An agent skill that improves code in small, proven steps: a locked test gate, a local debugging workbench, read-only sub-agent reviews and an optional blind council.",
   "type": "module",
   "license": "MIT",

@@ -22,4 +22,5 @@ This is a tool for finding and fixing defects in your own code. Use it on system
 - **A command can do anything its program can do**, including using the network. Read a spec, a `verify.json` or a Hurl file from someone else before you run it.
 - **Masking is a safety net, not a scanner.** It knows a few common shapes: authorization and cookie headers, private keys, and some token formats. It misses others, and it does not look for personal data. Run [gitleaks](https://github.com/gitleaks/gitleaks) before you share or publish anything.
 - **Captured traffic is not masked.** A `.flow` file holds real cookies and tokens.
+- **Hidden tests are apart, not locked away.** `gate.mjs holdout` never tells the project or the tested program where they are. A program under the same user account can still find and read them if it searches the disk.
 - **The lock shows changes, it does not prevent them.** An agent with full access can write a new lock. Keep the lock file outside the project.

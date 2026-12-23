@@ -50,9 +50,32 @@ What an adapter adds to the plain tool:
 - It starts the tool without a shell, so an argument cannot become a command.
 - It masks known secret shapes in the output.
 - It refuses options that break the tool's purpose here: `gitleaks` without redaction, `rg --pre`, `ast-grep` options that edit files, a `mitmdump` server, `code-review-graph` commands other than build and detect-changes, and a debate on a real pull request.
+- It starts the real file behind a linked skills folder. `debate-review` started through a link does nothing and still ends with 0 ([issue 16](https://github.com/amElnagdy/review-skills/issues/16)).
 - `council score`, `council compare` and `debate` need `--allow-model-calls`, because they send code out. Add it only after the user agrees.
 - `hurl` checks the address of every request in the file first. Write the host and port in plain text. Another host needs `--allow-host <host>` before the `--`.
 
 `ast-grep` and `hurl` are optional and show `ready: false` when they are missing. On Linux, only the full name `ast-grep` is used, because `sg` is a system command there.
 
 **Windows `.cmd` files.** Windows runs them only through `cmd.exe`, where an argument can turn into a command. A `.cmd` that only forwards to one `.exe` is replaced by that `.exe`. Anything else shows `ready: false`, which is common for tools installed with npm. Install a build that has an `.exe`, or set the variable above for the two tools that have one. In a repeater spec, use the real program instead of `npm` or `npx`.
+
+## The debate lanes
+
+A lane is a name for one model and its settings, kept by `delegate-setup`. The debate has two seats, and the usual lanes are `review-main` and `review-debate`. You do not have to create them:
+
+1. `orchestrate.mjs status` shows `ready: true` when both exist. Otherwise it lists your own read-only lanes.
+2. Let the user choose two, from different makers if possible. Both must be global lanes. The review works in a copy of the project, where a lane from the project's own `.delegate` folder does not exist. `--check` does not notice that.
+3. Prove them once on each machine. This sends one line to each model and no code:
+
+```text
+node "<skill>/scripts/adapters.mjs" run debate --allow-model-calls -- --check --main-lane <a> --debate-lane <b>
+```
+
+4. If both say `ok`, run the review and pass `--has-debate` to `route`:
+
+```text
+node "<skill>/scripts/adapters.mjs" run debate --allow-model-calls -- --local --base main --spec SPEC.md --main-lane <a> --debate-lane <b>
+```
+
+`status` reads names only, so a lane it lists can still fail `--check`. On 2026-12-23, lanes that use OpenCode 2 failed, because `debate-review` passes an option that OpenCode 2 removed ([issue 22](https://github.com/amElnagdy/review-skills/issues/22)). Until that is fixed, use lanes of another program.
+
+Give the debate the specification with `--spec`. Without it, `--local` reviews the code only against itself.
