@@ -176,9 +176,7 @@ test('holdout: a copy that cannot be removed is reported, and the result still a
     delete process.env.HOLDER_PID_FILE;
     if (fs.existsSync(pidFile)) {
       const pid = Number(fs.readFileSync(pidFile, 'utf8').trim());
-      if (pid > 0) {
-        try { process.kill(pid); } catch { /* already gone */ }
-      }
+      if (pid > 0) spawnSync('taskkill', ['/PID', String(pid), '/T', '/F'], { windowsHide: true });
     }
   }
 });
