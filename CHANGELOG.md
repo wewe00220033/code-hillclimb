@@ -1,5 +1,18 @@
 # Changelog
 
+## 2.5.0 - 2026-12-23
+
+### Changed
+
+- Redesigned the live dashboard through two winning blind `/design-hillclimb` rounds (`3–0` Round 1, `3–0` Round 2, `0 high` findings from all three independent judges), followed by 4 targeted Playwright-verified micro-fixes:
+  - Unified compact command strip combining the round status banner, 9-segment progress rail, and 5 state-tinted KPI cards (`Passed + Warnings + Failed earlier = Total runs`, clearly separated from `9/9 stages`).
+  - Upgraded Bezier SVG workflow pipeline with glow halos, arrowheads, step badges (`01`–`09`), duration pills, climax decision node, active cyan selection ring while inspecting a stage, and a compact vertical timeline showing all 9 stages on `390×844` mobile.
+  - Desktop drawer reflow (no longer covering the end of the pipeline), backdrop scrim on narrow screens, 2-column stat tiles, clean non-stale history (`running` start markers filtered out), and unbroken horizontal-scroll failure lines.
+  - Gate & failures tab with side-by-side Verdict + Holdout status card, 3-column proportional check duration bars, and resolved earlier failure summary with highlighted `AssertionError` / `FAILED` lines.
+  - Workbench with a square-root scaled latency chart (`Min`/`p50`/`Max`/`Fails` chips, inline peak labels, unambiguous `Oldest → Latest` X-axis, failure dots, RTL margin-safe Y-axis ticks), speed-graded edge-case tiles with prior-crash `↺` marker, and search/filters attached directly to the visible Run log card.
+  - Balanced `3×2` Agents grid with amber warning chrome on non-zero findings, Arabic pluralization, and localized demo strings leaving real project text verbatim.
+  - Bilingual unit localization (`ث` / `م.ث` in Arabic, `s` / `ms` in English) and strict RTL/LTR bidi isolation (`#25` tick clamped on mobile, `Target` column aligned in Run log).
+
 ## 2.4.0 - 2026-12-23
 
 ### Added

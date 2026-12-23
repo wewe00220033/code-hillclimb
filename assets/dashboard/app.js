@@ -347,6 +347,10 @@ const DEMO_AR = {
   council: 'تحكيم الحكّام',
 };
 
+const DEMO_EN = {
+  council: '3 judges finished',
+};
+
 // ---------- what the page knows ----------
 
 const PIPELINE = [
@@ -400,7 +404,9 @@ const t = key => TEXT[language][key] ?? key;
 const listOf = value => (Array.isArray(value) ? value : []);
 const isRtl = () => language === 'ar';
 const locale = () => (isRtl() ? 'ar-EG-u-nu-latn' : 'en-GB');
-const localizeDemo = text => (isRtl() && Object.hasOwn(DEMO_AR, text) ? DEMO_AR[text] : text);
+const localizeDemo = text => (isRtl()
+  ? (Object.hasOwn(DEMO_AR, text) ? DEMO_AR[text] : text)
+  : (Object.hasOwn(DEMO_EN, text) ? DEMO_EN[text] : text));
 
 /** Words for a value from the data. A value nobody planned for is shown as it is. */
 const word = (group, value) => TEXT[language][`${group}_${value}`] ?? String(value);
@@ -980,7 +986,8 @@ function renderLatency(rows) {
   const lastIdx = timed.length - 1;
   const tickSet = new Set([0, Math.round(lastIdx / 3), Math.round((lastIdx * 2) / 3), lastIdx]);
   for (const i of [...tickSet].sort((a, b) => a - b)) {
-    const cx = mirror(axis + i * band + band / 2, 0);
+    const rawCx = mirror(axis + i * band + band / 2, 0);
+    const cx = Math.max(14, Math.min(width - 14, rawCx));
     xTicks.push(svg('text', { x: cx, y: height - 6, 'text-anchor': 'middle', direction: 'ltr' }, `#${i + 1}`));
   }
 
@@ -1082,7 +1089,7 @@ function renderLog(rows) {
   const body = rows.slice(-SHOWN_LOG_ROWS).reverse().map(row => el('tr', {},
     el('td', { class: 'number', dir: 'ltr' }, clock(row.at)),
     el('td', {}, String(row.tool)),
-    el('td', { class: 'wide', dir: 'auto' }, String(row.target)),
+    el('td', { class: 'wide' }, el('span', { class: 'target-chip', dir: 'ltr' }, String(row.target))),
     el('td', {}, outcomePill(row.status)),
     el('td', { class: 'number' }, duration(row.ms)),
     el('td', { class: 'wide', dir: 'auto' }, String(row.summary ?? ''))));
