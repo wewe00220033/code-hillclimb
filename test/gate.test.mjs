@@ -290,7 +290,115 @@ test('verify --expect: says what it needs instead of guessing', t => {
 
 test('examples: every gate config in assets is valid', () => {
   const assets = fileURLToPath(new URL('../assets/', import.meta.url));
-  const configs = fs.readdirSync(assets).filter(name => /^(verify|holdout|mutation)\.example\.json$/.test(name));
-  assert.equal(configs.length, 3);
+  const configs = fs.readdirSync(assets).filter(name => /^(verify|verify\.windows|holdout|mutation)\.example\.json$/.test(name));
+  assert.equal(configs.length, 4);
   for (const name of configs) assert.ok(loadConfig(path.join(assets, name)).checks.length, name);
+});
+
+test('verify: failureLines names the failing test that hundreds of warnings push out of the report', t => {
+  const noisy = `
+    console.log('app.py:1 ERROR the same log line');
+    for (let line = 0; line < 20; line += 1) console.log('app.py:2 ERROR log line ' + line);
+    console.log('\\u001b[31mFAILED\\u001b[0m tests/test_a.py::test_total - ' + 'x'.repeat(400));
+    console.log('FAILED tests/test_b.py::test_name');
+    console.log('FAILED tests/test_b.py::test_name');
+    for (let line = 0; line < 500; line += 1) console.log('DeprecationWarning: old setting ' + line);
+    process.exitCode = 1;`;
+  const { config, lock } = locked(t, { checks: [{ name: 'noisy', command: [NODE, '-e', noisy] }] });
+  const [check] = run('verify', config, lock).json.checks;
+  assert.doesNotMatch(check.stdout, /FAILED/);
+  assert.equal(check.failureLines.length, 10);
+  assert.match(check.failureLines[0], /^FAILED tests\/test_a\.py::test_total - x+$/);
+  assert.equal(check.failureLines[0].length, 240);
+  assert.equal(check.failureLines[1], 'FAILED tests/test_b.py::test_name');
+  assert.match(check.failureLines[2], /ERROR the same log line/);
+});
+
+test('verify: failureLines uses failuresPattern and errors, and is left out when there is nothing to show', t => {
+  const says = (name, output, exitCode, extra) => ({ name, command: [NODE, '-e', `console.error(${JSON.stringify(output)}); process.exitCode = ${exitCode}`], ...extra });
+  const checks = [
+    says('counted', 'intro\n3 problems found', 0, { failuresPattern: '(\\d+) problems' }),
+    says('crash', 'Traceback (most recent call last):\n  File "a.py"\nKeyError: \'id\'', 1),
+    says('silent', 'nothing useful', 1),
+    says('passed', 'FAILED is only a word here', 0),
+  ];
+  const { config, lock } = locked(t, { checks });
+  const lines = run('verify', config, lock).json.checks.map(check => check.failureLines);
+  assert.deepEqual(lines, [['3 problems found'], ['Traceback (most recent call last):', "KeyError: 'id'"], undefined, undefined]);
+});
+
+/** A project folder with these files, and `init` run on it with only the given folder on PATH. */
+function initIn(t, files, { tools = '', out } = {}) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'code-hillclimb-init-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const root = path.join(base, 'app');
+  write(root, files);
+  const args = [script, 'init', root, ...(out ? ['--out', path.join(root, out)] : [])];
+  const { status, stdout, stderr } = spawnSync(NODE, args, { encoding: 'utf8', env: { ...process.env, PATH: tools } });
+  return { root, code: status, stderr, json: stdout.trim() ? JSON.parse(stdout) : null };
+}
+
+const PYTEST = ['python', '-B', '-m', 'pytest', '-q', '-p', 'no:cacheprovider'];
+
+test('init: a Node project gets a config that locks and runs its tests', t => {
+  const files = {
+    'package.json': '{"scripts":{"test":"node --test"}}',
+    'test/sum.test.mjs': "import test from 'node:test';\nimport assert from 'node:assert';\nimport { sum } from '../src/sum.mjs';\ntest('sum adds', () => assert.equal(sum(2, 2), 4));\n",
+    'src/sum.mjs': 'export const sum = (a, b) => a + b;\n',
+    'src/near.test.mjs': '',
+    'node_modules/dep/test/dep.test.js': '',
+  };
+  const { root, code, json, stderr } = initIn(t, files, { out: '.code-hillclimb/verify.json' });
+  assert.equal(code, 0, stderr);
+  assert.equal(stderr, '');
+  assert.deepEqual(json, { root: '..', lock: ['src/near.test.mjs', 'test'], checks: [{ name: 'node tests', command: ['node', '--test'], timeoutMs: 300000 }] });
+  const config = path.join(root, '.code-hillclimb', 'verify.json');
+  assert.equal(loadConfig(config).root, root);
+
+  const lock = path.join(root, '..', 'gate.lock.json');
+  assert.equal(run('lock', config, lock).code, 0);
+  // This variable tells a nested "node --test" to run nothing.
+  const { NODE_TEST_CONTEXT, ...env } = process.env;
+  const verified = () => JSON.parse(spawnSync(NODE, [script, 'verify', config, lock], { encoding: 'utf8', env }).stdout);
+  assert.equal(verified().status, 'passed');
+  write(root, { 'src/sum.mjs': 'export const sum = (a, b) => a - b;\n' });
+  const broken = verified();
+  assert.equal(broken.status, 'failed');
+  assert.match(broken.checks[0].failureLines.join('\n'), /sum adds/);
+});
+
+test('init: a Python project gets pytest, and without --out nothing is written', t => {
+  const files = {
+    'pyproject.toml': '', 'tests/test_a.py': '', 'tests/data/a.json': '{}', 'test_root.py': '', 'app.py': '',
+    '.venv/lib/test_hidden.py': '', 'env/pyvenv.cfg': '', 'env/lib/test_installed.py': '',
+  };
+  const { root, code, json, stderr } = initIn(t, files);
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(json, { root: '..', lock: ['test_root.py', 'tests', 'pyproject.toml'], checks: [{ name: 'python tests', command: PYTEST, timeoutMs: 300000, failuresPattern: '(\\d+) failed' }] });
+  assert.deepEqual(contents(root), files);
+  write(root, { '.code-hillclimb/verify.json': JSON.stringify(json) });
+  assert.equal(loadConfig(path.join(root, '.code-hillclimb', 'verify.json')).root, root);
+});
+
+test('init: both languages and gitleaks each add a check', t => {
+  const tools = fs.mkdtempSync(path.join(os.tmpdir(), 'code-hillclimb-tools-'));
+  t.after(() => fs.rmSync(tools, { recursive: true, force: true }));
+  write(tools, { [process.platform === 'win32' ? 'gitleaks.exe' : 'gitleaks']: '' });
+  const { root, json } = initIn(t, { 'package.json': '{}', 'cart.test.mjs': '', 'tests/test_a.py': '' }, { tools, out: 'verify.json' });
+  assert.equal(json.root, '.');
+  assert.deepEqual(json.lock, ['cart.test.mjs', 'tests']);
+  assert.deepEqual(json.checks.map(check => check.name), ['node tests', 'python tests', 'secrets']);
+  assert.equal(loadConfig(path.join(root, 'verify.json')).checks.length, 3);
+});
+
+test('init: never replaces a file, and says when it is only guessing', t => {
+  const kept = initIn(t, { 'tests/test_a.py': '', 'verify.json': 'mine' }, { out: 'verify.json' });
+  assert.equal(kept.code, 2);
+  assert.match(kept.stderr, /already exists/);
+  assert.equal(fs.readFileSync(path.join(kept.root, 'verify.json'), 'utf8'), 'mine');
+  const empty = initIn(t, { 'app.py': '' });
+  assert.equal(empty.code, 2);
+  assert.match(empty.stderr, /no Node or Python tests found/);
+  assert.match(initIn(t, { 'package.json': '{"scripts":{"test":"vitest run"}}', 'a.test.js': '' }).stderr, /"vitest run"/);
+  assert.match(initIn(t, { 'pyproject.toml': '' }).stderr, /no Python tests were found/);
 });

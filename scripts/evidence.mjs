@@ -14,6 +14,7 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { exclusionReason, isInside, requireEmptyFolder } from './gate.mjs';
 import { CliError, parseJson, printJson, readJson, readText, requirePositionals, runCli, splitList } from './lib/cli.mjs';
+import { stripAnsi } from './lib/process.mjs';
 import { containsSecret, redactText } from './lib/redact.mjs';
 
 const CODE = 'files/';
@@ -172,15 +173,13 @@ function withoutPath(text, project) {
     .reduce((result, item) => result.replaceAll(item, '.'), text);
 }
 
-const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
-
 /** Keep what a check proved. Drop times, hashes and color codes, which add noise or differ between runs. */
 function cleanReport(reportFile, project) {
   const report = readJson(reportFile, 'gate report');
   if (!Array.isArray(report?.checks) || !['passed', 'failed'].includes(report.status)) {
     throw new CliError('--checks needs a gate.mjs report that says passed or failed');
   }
-  const clean = (text = '') => redactText(withoutPath(text.replace(ANSI, ''), project));
+  const clean = (text = '') => redactText(withoutPath(stripAnsi(text), project));
   const checks = report.checks.map(({ name, status, failures, stdout, stderr }) => ({ name, status, failures, stdout: clean(stdout), stderr: clean(stderr) }));
   return { status: report.status, failures: report.failures, checks };
 }

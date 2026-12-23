@@ -50,7 +50,9 @@ node scripts/gate.mjs lock .code-hillclimb/verify.json ../gate.lock.json
 node scripts/gate.mjs verify .code-hillclimb/verify.json ../gate.lock.json
 ```
 
-`verify` exits with 0 for passed, 1 for failed, 2 for bad input and 3 when a locked file changed.
+No config yet? `node scripts/gate.mjs init . --out .code-hillclimb/verify.json` suggests one from your Node or Python tests, and `assets/verify.windows.example.json` is a ready example for Python on Windows. Read it before you lock it.
+
+`verify` exits with 0 for passed, 1 for failed, 2 for bad input and 3 when a locked file changed. A failed check lists the lines that say why in `failureLines`.
 
 Add `--expect src/cart.mjs --expect-lines 20` to get a warning when a change went past the request. It compares with the last Git commit, and never changes the result.
 

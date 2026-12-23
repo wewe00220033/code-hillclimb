@@ -33,7 +33,7 @@ Costs and the full choice list: [modes and routing](references/modes-and-routing
 
 ## The gate
 
-Copy `assets/verify.example.json` to `.code-hillclimb/verify.json` and edit it. Lock the tests, their fixtures and the test runner's config. Keep the lock file outside the project.
+Run `gate.mjs init <project> --out <project>/.code-hillclimb/verify.json`, or copy `assets/verify.example.json` (`assets/verify.windows.example.json` for Python on Windows), then read and edit the result. When a check fails, read its `failureLines` in the report first. Lock the tests, their fixtures and the test runner's config. Keep the lock file outside the project.
 
 ```text
 node "<skill>/scripts/gate.mjs" lock   <verify.json> <lock.json>

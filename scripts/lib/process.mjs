@@ -11,6 +11,11 @@ const DEFAULT_MAX_OUTPUT = 8_000;
 // "TypeError: ..." is a crash. A plain "Error: name is required" may be a clean rejection, so it does not match.
 const UNHANDLED = /Traceback \(most recent call last\)|\b[A-Z]\w*(?:Error|Exception)\b\s*:|\b[Uu]nhandled (?:exception|promise|rejection)|\bUncaught\b|\bpanicked at\b/;
 
+const ANSI = /\x1b\[[0-9;]*[A-Za-z]/g;
+
+/** Output without its color codes. */
+export const stripAnsi = text => text.replace(ANSI, '');
+
 /** The first output line that looks like an error nobody handled, or null. */
 export function unhandledErrorLine(text) {
   return text.split(/\r?\n/).find(line => UNHANDLED.test(line))?.trim().slice(0, 200) ?? null;

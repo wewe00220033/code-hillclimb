@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.3.0 - 2026-12-23
+
+### Added
+
+- `failureLines` in the gate report: up to 10 lines that say why a check failed, even when hundreds of warnings bury them.
+- `gate.mjs init`: suggests a `verify.json` from the Node or Python tests a project already has. It never replaces a file.
+- `assets/verify.windows.example.json`: a gate config for Python on Windows.
+- Tests for two fixes of 2.1 that had none: the exit code of an adapter that timed out, and a bad answer from `delegate-setup`.
+
 ## 2.2.0 - 2026-12-23
 
 ### Added

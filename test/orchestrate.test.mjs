@@ -133,6 +133,18 @@ test('status: names the lanes that can debate, and leaves the choice to the user
   assert.equal(debate({ a: judges.a, twin: judges.a }).lanes, undefined);
 });
 
+test('status: survives a delegate-setup that does not answer with JSON', t => {
+  const root = tempDir(t);
+  const files = { 'debate-review/scripts/review-pr.mjs': '', 'delegate-setup/scripts/config.mjs': "console.log('Welcome! No lanes yet.');" };
+  for (const [name, content] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(root, name)), { recursive: true });
+    fs.writeFileSync(path.join(root, name), content);
+  }
+  const { code, stdout, stderr } = node(script, ['status'], { DELEGATE_SKILLS_DIR: root });
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(JSON.parse(stdout)['debate-review'], { ready: false, detail: 'could not read the lanes: delegate-setup did not answer with JSON' });
+});
+
 // ---------- against the real council.mjs, in manual mode, so no model is called ----------
 
 const KEYS = 'correctness,wiring,reliability,boundaries,tests';

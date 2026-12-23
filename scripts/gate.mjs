@@ -1,6 +1,8 @@
 #!/usr/bin/env node
 // gate.mjs: the deterministic gate. No models and no network.
 //
+//   init     <project-dir> [--out <verify.json>]           suggest a config from the tests that are there, and print it.
+//                                                          Without --out, "root" fits <project-dir>/.code-hillclimb/verify.json
 //   lock     <config.json> <lock.json> [--relock "why"]    hash the config and every locked file
 //   verify   <config.json> <lock.json> [--report out.json] check the hashes, then run every check
 //            [--expect <files>] [--expect-lines n] [--base <commit>]   warn when the change is bigger than the request
@@ -16,12 +18,19 @@ import path from 'node:path';
 import { parseArgs } from 'node:util';
 import { changeWarnings, measureChange } from './lib/change.mjs';
 import { CliError, printJson, readJson, requirePositionals, runCli, splitList, wholeNumber } from './lib/cli.mjs';
-import { runProcess } from './lib/process.mjs';
+import { runProcess, stripAnsi } from './lib/process.mjs';
+import { suggestConfig } from './lib/suggest.mjs';
 
 const EXIT = { passed: 0, failed: 1, tampered: 3 };
 // A summary can come before a long list of details, so failures are counted in far more output than the report keeps.
 const COUNTED_OUTPUT = 5_000_000;
 const REPORTED_OUTPUT = 8_000;
+const MAX_FAILURE_LINES = 10;
+const MAX_FAILURE_LINE = 240;
+// Best first. A failing test's name says the most, and a log can hold many ERROR lines before the first name.
+const FAILED_TEST = /\bFAILED |\bnot ok |✖ /;
+const ERROR_LINE = /\bERROR /;
+const FAILURE_DETAIL = /AssertionError|Traceback|(?:Error|Exception): /;
 const SHELL_FOLDERS = ['PWD', 'OLDPWD', 'INIT_CWD'];
 
 const GENERATED = new Set(['.git', 'node_modules', '__pycache__', '.pytest_cache', '.venv', 'venv']);
@@ -172,15 +181,25 @@ function statusOf({ error, timedOut, failures }) {
   return failures ? 'failed' : 'passed';
 }
 
+/** The few lines that say why a check failed, which hundreds of warnings can bury or push out of the report. */
+function findFailureLines({ failuresPattern }, { stdout, stderr }) {
+  const lines = stripAnsi(`${stdout}\n${stderr}`).split(/[\r\n]+/).map(line => line.trim());
+  const patterns = [FAILED_TEST, ERROR_LINE, ...(failuresPattern ? [new RegExp(failuresPattern)] : []), FAILURE_DETAIL];
+  const found = patterns.flatMap(pattern => lines.filter(line => pattern.test(line)));
+  return [...new Set(found.map(line => line.slice(0, MAX_FAILURE_LINE)))].slice(0, MAX_FAILURE_LINES);
+}
+
 async function runCheck(check, root) {
   const started = Date.now();
   const cwd = path.resolve(root, check.cwd ?? '.');
   const result = await runProcess(check.command, { cwd, timeoutMs: check.timeoutMs, maxOutput: COUNTED_OUTPUT });
   const failures = countFailures(check, result);
+  const failureLines = failures ? findFailureLines(check, result) : [];
   const { timedOut, ...run } = result;
   const [stdout, stderr] = [run.stdout, run.stderr].map(output => output.slice(-REPORTED_OUTPUT));
   const status = statusOf({ error: run.error, timedOut, failures });
-  return { name: check.name, status, failures, durationMs: Date.now() - started, ...run, stdout, stderr };
+  const report = { name: check.name, status, failures, durationMs: Date.now() - started, ...run, stdout, stderr };
+  return failureLines.length ? { ...report, failureLines } : report;
 }
 
 /** One at a time: checks often share build folders, ports or a database. */
@@ -339,6 +358,18 @@ export async function holdout(configPath, lockPath, projectDir) {
 const text = { type: 'string' };
 
 await runCli(import.meta.url, 'gate.mjs', {
+  init(args) {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { out: text } });
+    const [project] = requirePositionals(positionals, ['project-dir']);
+    if (values.out !== undefined && !isText(values.out)) throw new CliError('--out needs a file name');
+    if (values.out && fs.existsSync(values.out)) throw new CliError(`${values.out} already exists, and init never replaces a file`);
+    requireFolder(project);
+    const out = path.resolve(values.out ?? path.join(project, '.code-hillclimb', 'verify.json'));
+    const { config, notes } = suggestConfig(project, path.dirname(out));
+    if (values.out) writeJson(out, config);
+    notes.forEach(note => console.error(`gate.mjs: ${note}`));
+    printJson(config);
+  },
   lock(args) {
     const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { relock: text } });
     const [config, lock] = requirePositionals(positionals, ['config.json', 'lock.json']);

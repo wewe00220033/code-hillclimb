@@ -353,6 +353,17 @@ test('adapters: run a tool and pass its exit code through', () => {
   assert.notEqual(cli('adapters', 'run', 'node-test', '--', '--no-such-flag-here').code, 0);
 });
 
+test('adapters: a tool that runs out of time exits with 1, even when its own exit code is 0', t => {
+  const dir = tempDir(t);
+  const leavesServer = "import { spawn } from 'node:child_process';\nimport os from 'node:os';\n"
+    + "spawn(process.execPath, ['-e', 'setTimeout(() => {}, 6000)'], { detached: true, windowsHide: true, stdio: 'inherit', cwd: os.tmpdir() }).unref();\n";
+  save(dir, 'debate-review/scripts/review-pr.mjs', leavesServer);
+  const { code, stdout, stderr } = cliWith({ DELEGATE_SKILLS_DIR: dir }, 'adapters', 'run', 'debate', '--timeout-ms', '1500', '--allow-model-calls', '--', '--check');
+  assert.equal(code, 1, stderr);
+  const { timedOut, exitCode } = JSON.parse(stdout);
+  assert.deepEqual([timedOut, exitCode], [true, 0]);
+});
+
 test('adapters: refuse unsafe arguments before looking for the tool', () => {
   const cases = [
     [['gitleaks', '--', 'dir', '.', '--redact=0'], /full --redact/],

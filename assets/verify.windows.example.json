@@ -1,0 +1,16 @@
+{
+  "root": "..",
+  "lock": ["tests", "pyproject.toml"],
+  "checks": [
+    {
+      "name": "python tests (no .pyc or cache files left behind)",
+      "command": ["python", "-B", "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+      "timeoutMs": 300000,
+      "failuresPattern": "(\\d+) failed"
+    },
+    {
+      "name": "secrets",
+      "command": "gitleaks dir . --redact --no-banner"
+    }
+  ]
+}
