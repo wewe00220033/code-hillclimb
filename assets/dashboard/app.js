@@ -7,7 +7,8 @@ const SHOWN_HISTORY = 6;
 const SHOWN_LOG_ROWS = 100;
 const SHOWN_BARS = 40;
 const SHOWN_SPECS = 6;
-const WIDE_PIPELINE = 860;
+const WIDE_PIPELINE = 740;
+const MOBILE_PIPELINE = 640;
 
 // ---------- words ----------
 
@@ -16,12 +17,19 @@ const TEXT = {
     language: 'EN',
     language_label: 'Switch to English',
     close: 'إغلاق',
+    brand_sub: 'مراقب محلي · 127.0.0.1',
     kpis: 'أرقام سريعة',
     kpi_total: 'الإجمالي',
     kpi_passed: 'الناجح',
-    kpi_failed: 'الفاشل',
+    kpi_warn: 'تنبيهات',
+    kpi_failed: 'فشل سابق',
     kpi_speed: 'متوسط السرعة',
+    kpi_speed_sub: 'لكل مرحلة منتهية',
     kpi_last: 'آخر تحديث',
+    kpi_open_zero: '0 مفتوح الآن',
+    kpi_open_some: 'مفتوح الآن',
+    kpi_warn_note: 'تحتاج نظرة',
+    kpi_pass_note: 'مراحل سليمة',
     tabs: 'الأقسام',
     tab_flow: 'المسار الحي',
     tab_gate: 'الاختبارات والبوابة',
@@ -33,6 +41,18 @@ const TEXT = {
     connection_demo: 'عرض تجريبي DEMO',
     demo_start: 'تشغيل عرض تجريبي',
     demo_stop: 'رجوع للبث المباشر',
+    hero_idle: 'في انتظار أول تشغيل',
+    hero_idle_sub: 'أول ما الوكيل يشغّل مرحلة هتظهر هنا لحظياً',
+    hero_running: 'التجربة شغالة دلوقتي',
+    hero_kept: 'التعديل اتقبل بعد التحقق الكامل',
+    hero_reverted: 'تم التراجع عن التعديل',
+    hero_failed: 'في فشل مفتوح محتاج إصلاح',
+    hero_warn: 'كل المراحل خلصت مع تنبيه محتاج نظرة',
+    hero_done: 'المراحل المسجلة انتهت',
+    hero_stages: 'مراحل',
+    hero_earlier_fail: 'فشل سابق',
+    hero_open: 'مفتوح',
+    hero_warn_short: 'تنبيه',
     flow_title: 'رحلة التعديل خطوة بخطوة',
     flow_hint: 'اضغط على أي مرحلة عشان تشوف تفاصيلها',
     activity_title: 'آخر اللي حصل',
@@ -83,16 +103,19 @@ const TEXT = {
     field_roles: 'الأدوار',
     field_type: 'النوع',
     field_note: 'ملاحظة',
-    why_title: 'سبب الفشل',
+    why_title: 'سبب الفشل الحالي',
+    why_resolved_title: 'آخر فشل سابق (اتصلّح بعد الإعادة)',
+    resolved_badge: 'تم الإصلاح',
     history_title: 'المرات اللي فاتت',
     gate_empty: 'البوابة لسه ماشتغلتش. النتيجة هتظهر هنا بعد أول gate.mjs verify.',
-    gate_checks: 'الفحوصات',
+    gate_checks: 'الفحوصات ومدتها',
     gate_failures: 'فشل',
     gate_changes: 'ملفات مقفولة اتغيّرت',
     gate_warnings: 'تنبيهات',
     gate_hidden: 'ده تقرير اختبارات مخفية، فبتظهر النتيجة بس.',
     holdout_title: 'الاختبارات المخفية',
     holdout_note: 'النتيجة بس. الأسماء والمخرجات مابتظهرش هنا عن قصد، عشان الوكيل مايفصّلش الكود عليها.',
+    holdout_privacy: 'النتيجة فقط',
     filter_status: 'فلتر الحالة',
     filter_type: 'فلتر النوع',
     all: 'الكل',
@@ -101,14 +124,21 @@ const TEXT = {
     outcome_fail: 'فشل',
     search: 'دوّر في السجل',
     latency_title: 'زمن كل تشغيل',
-    latency_hint: 'آخر 40 تشغيل، والأحدث في الآخر',
+    latency_hint: 'آخر 40 تشغيل بمقياس جذري يوضّح الأزمنة الصغيرة والكبيرة',
     latency_label: 'رسم أعمدة لزمن آخر التشغيلات. نفس الأرقام في جدول السجل.',
     latency_empty: 'مفيش أزمنة تطابق الفلتر.',
+    latency_dir: '← الأحدث',
+    latency_scale_note: 'مقياس جذري (sqrt)',
+    stat_min: 'الأسرع',
+    stat_p50: 'الوسيط',
+    stat_max: 'الأبطأ',
+    stat_fails: 'فشل',
     matrix_title: 'شبكة حالات الحافة',
-    matrix_hint: 'آخر نتيجة لكل حالة',
+    matrix_hint: 'آخر نتيجة وزمن لكل حالة',
+    matrix_scale: 'أسرع ← أبطأ',
     matrix_case: 'الحالة',
     matrix_empty: 'مفيش نتايج matrix تطابق الفلتر.',
-    log_title: 'السجل',
+    log_title: 'سجل التشغيلات',
     log_empty: 'مفيش تشغيلات تطابق الفلتر.',
     column_time: 'الوقت',
     column_tool: 'الأداة',
@@ -125,6 +155,10 @@ const TEXT = {
     agent_refused: 'رفض',
     agent_missing: 'مابعتش رد',
     agent_unreadable: 'رد مش مفهوم',
+    agent_needs_look: 'محتاج نظرة',
+    agent_findings_zero: 'بدون ملاحظات',
+    agent_findings_one: 'ملاحظة واحدة — راجعها',
+    agent_findings_two: 'ملاحظتان — راجعهما',
     agent_findings: 'ملاحظات',
     lens_wiring: 'الأجزاء لسه راكبة على بعضها؟',
     lens_boundary: 'بيحصل إيه مع المدخلات الغريبة والأعطال؟',
@@ -144,12 +178,19 @@ const TEXT = {
     language: 'ع',
     language_label: 'التبديل إلى العربية',
     close: 'Close',
+    brand_sub: 'Local verifier · 127.0.0.1',
     kpis: 'Key numbers',
     kpi_total: 'Total',
     kpi_passed: 'Passed',
-    kpi_failed: 'Failed',
+    kpi_warn: 'Warnings',
+    kpi_failed: 'Failed earlier',
     kpi_speed: 'Average time',
-    kpi_last: 'Last update',
+    kpi_speed_sub: 'Per finished stage',
+    kpi_last: 'Updated',
+    kpi_open_zero: '0 open now',
+    kpi_open_some: 'open now',
+    kpi_warn_note: 'Need a look',
+    kpi_pass_note: 'Clean stages',
     tabs: 'Sections',
     tab_flow: 'Live workflow',
     tab_gate: 'Gate and failures',
@@ -161,8 +202,20 @@ const TEXT = {
     connection_demo: 'DEMO',
     demo_start: 'Replay demo',
     demo_stop: 'Back to live',
+    hero_idle: 'Waiting for first run',
+    hero_idle_sub: 'Stages appear here live as soon as an agent starts',
+    hero_running: 'Climb in progress',
+    hero_kept: 'Change kept after full verification',
+    hero_reverted: 'Change reverted',
+    hero_failed: 'Open failure needs a fix',
+    hero_warn: 'All stages finished with a warning to review',
+    hero_done: 'Recorded stages complete',
+    hero_stages: 'stages',
+    hero_earlier_fail: 'failed earlier',
+    hero_open: 'open',
+    hero_warn_short: 'warning',
     flow_title: 'The change, step by step',
-    flow_hint: 'Select a stage to see its details',
+    flow_hint: 'Select a stage to inspect details and history',
     activity_title: 'Latest activity',
     activity_empty: 'Nothing is recorded yet. It shows up here as soon as an agent runs a command.',
     stage_snapshot: 'Snapshot',
@@ -211,16 +264,19 @@ const TEXT = {
     field_roles: 'Roles',
     field_type: 'Type',
     field_note: 'Note',
-    why_title: 'Why it failed',
+    why_title: 'Current failure details',
+    why_resolved_title: 'Latest earlier failure (resolved on retry)',
+    resolved_badge: 'Resolved',
     history_title: 'Earlier runs',
     gate_empty: 'The gate has not run yet. Its result shows here after the first gate.mjs verify.',
-    gate_checks: 'Checks',
+    gate_checks: 'Checks & durations',
     gate_failures: 'failures',
     gate_changes: 'Locked files that changed',
     gate_warnings: 'Warnings',
     gate_hidden: 'This report is about hidden tests, so only the result shows.',
     holdout_title: 'Hidden tests',
     holdout_note: 'The result only. Names and output are left out on purpose, so that an agent cannot fit its code to them.',
+    holdout_privacy: 'Status only',
     filter_status: 'Filter by status',
     filter_type: 'Filter by type',
     all: 'All',
@@ -229,14 +285,21 @@ const TEXT = {
     outcome_fail: 'Failed',
     search: 'Search the log',
     latency_title: 'Time per run',
-    latency_hint: 'The last 40 runs, newest last',
+    latency_hint: 'Last 40 runs on a square-root scale so fast & slow runs stay legible',
     latency_label: 'Bar chart of how long the latest runs took. The log table has the same numbers.',
     latency_empty: 'No timed runs match the filter.',
+    latency_dir: 'Latest →',
+    latency_scale_note: 'sqrt scale',
+    stat_min: 'Min',
+    stat_p50: 'p50',
+    stat_max: 'Max',
+    stat_fails: 'Fails',
     matrix_title: 'Edge cases',
-    matrix_hint: 'The latest result of each case',
+    matrix_hint: 'Latest result & timing per case',
+    matrix_scale: 'Faster → Slower',
     matrix_case: 'Case',
     matrix_empty: 'No matrix results match the filter.',
-    log_title: 'Log',
+    log_title: 'Run log',
     log_empty: 'No runs match the filter.',
     column_time: 'Time',
     column_tool: 'Tool',
@@ -253,6 +316,10 @@ const TEXT = {
     agent_refused: 'Refused',
     agent_missing: 'No reply',
     agent_unreadable: 'Unreadable reply',
+    agent_needs_look: 'Needs a look',
+    agent_findings_zero: 'No findings',
+    agent_findings_one: '1 finding — review',
+    agent_findings_two: '2 findings — review',
     agent_findings: 'findings',
     lens_wiring: 'Do the parts still fit together?',
     lens_boundary: 'What happens with odd input and failures?',
@@ -268,6 +335,14 @@ const TEXT = {
     lesson_reverted_attempt: 'Reverted attempt',
     lesson_skill_combo: 'Combination that worked',
   },
+};
+
+// Optional Arabic rendering for the built-in demo strings only; real project text stays verbatim.
+const DEMO_AR = {
+  'All three judges picked the new version': 'التلات حكّام اختاروا النسخة الجديدة',
+  'A discount was applied twice when the cart was reloaded.': 'الخصم كان بيتطبق مرتين لما السلة تتعاد تحميلها.',
+  'Compute the total from the items every time.': 'احسب الإجمالي من العناصر كل مرة بدل حفظه.',
+  council: 'تحكيم الحكّام',
 };
 
 // ---------- what the page knows ----------
@@ -323,6 +398,7 @@ const t = key => TEXT[language][key] ?? key;
 const listOf = value => (Array.isArray(value) ? value : []);
 const isRtl = () => language === 'ar';
 const locale = () => (isRtl() ? 'ar-EG-u-nu-latn' : 'en-GB');
+const localizeDemo = text => (isRtl() && Object.hasOwn(DEMO_AR, text) ? DEMO_AR[text] : text);
 
 /** Words for a value from the data. A value nobody planned for is shown as it is. */
 const word = (group, value) => TEXT[language][`${group}_${value}`] ?? String(value);
@@ -332,7 +408,6 @@ function fillIn(node, attributes, children) {
   for (const [name, value] of Object.entries(attributes)) {
     if (value !== undefined && value !== null) node.setAttribute(name, value);
   }
-  // Text is added as a text node, so markup inside it stays plain text.
   node.append(...children.filter(child => child !== null && child !== undefined));
   return node;
 }
@@ -360,8 +435,7 @@ function statusWords({ status, decision }) {
 
 function duration(ms) {
   if (!Number.isFinite(ms)) return '—';
-  const [second, millisecond] = isRtl() ? ['ث', 'م.ث'] : ['s', 'ms'];
-  return ms < 1000 ? `${Math.round(ms)} ${millisecond}` : `${(ms / 1000).toFixed(1)} ${second}`;
+  return ms < 1000 ? `${Math.round(ms)} ms` : `${(ms / 1000).toFixed(1)} s`;
 }
 
 function clock(at) {
@@ -373,10 +447,22 @@ function ago(at) {
   const seconds = Math.round((new Date(at ?? NaN).getTime() - Date.now()) / 1000);
   if (!Number.isFinite(seconds)) return '—';
   const [size, unit] = [[86_400, 'day'], [3_600, 'hour'], [60, 'minute']].find(([limit]) => -seconds >= limit) ?? [1, 'second'];
-  return new Intl.RelativeTimeFormat(locale(), { numeric: 'auto', style: 'short' }).format(Math.min(0, Math.round(seconds / size)), unit);
+  return new Intl.RelativeTimeFormat(locale(), { numeric: 'auto', style: 'narrow' }).format(Math.min(0, Math.round(seconds / size)), unit);
 }
 
-/** Restarts a short animation on a node whose value just changed. */
+function findingsLabel(count) {
+  if (!count) return t('agent_findings_zero');
+  if (count === 1) return t('agent_findings_one');
+  if (count === 2) return t('agent_findings_two');
+  return `${count} ${t('agent_findings')}`;
+}
+
+function percentile(sorted, p) {
+  if (!sorted.length) return null;
+  const idx = Math.min(sorted.length - 1, Math.max(0, Math.round((p / 100) * (sorted.length - 1))));
+  return sorted[idx];
+}
+
 function flash(node) {
   node.classList.remove('changed');
   void node.offsetWidth;
@@ -402,7 +488,28 @@ function withTooltip(node, ...content) {
   return node;
 }
 
-// ---------- header ----------
+// ---------- derived counts ----------
+
+const eventsOf = ({ stages }) => data.events.filter(event => stages.includes(event.stage));
+const latestOf = stage => eventsOf(stage).at(-1) ?? { status: 'idle' };
+
+function latestFailedGate() {
+  return data.events.filter(event => event.stage === 'gate' && event.status === 'failed' && listOf(event.checks).some(c => listOf(c?.failureLines).length)).at(-1) ?? null;
+}
+
+function currentSummary() {
+  const latest = PIPELINE.map(latestOf);
+  const completed = latest.filter(e => e.status !== 'idle' && e.status !== 'running').length;
+  const running = latest.some(e => e.status === 'running');
+  const openFailed = latest.filter(e => ['failed', 'tampered', 'error', 'timeout'].includes(e.status)).length;
+  const openWarn = latest.filter(e => e.status === 'warn').length;
+  const { total, passed, failed } = data.stats;
+  const warned = Math.max(0, total - passed - failed);
+  const keep = latest.at(-1);
+  return { latest, completed, running, openFailed, openWarn, total, passed, warned, failed, keep };
+}
+
+// ---------- header and hero ----------
 
 function setNumber(id, value) {
   const node = byId(id);
@@ -411,13 +518,72 @@ function setNumber(id, value) {
   if (id !== 'kpi-last') flash(node);
 }
 
+function renderHero(summary) {
+  const hero = byId('hero');
+  let tone = 'idle';
+  let icon = '·';
+  let title = t('hero_idle');
+  if (summary.running) {
+    tone = 'run'; icon = '▸'; title = t('hero_running');
+  } else if (summary.keep?.decision === 'kept') {
+    tone = 'ok'; icon = '✓'; title = t('hero_kept');
+  } else if (summary.keep?.decision === 'reverted') {
+    tone = 'warn'; icon = '↺'; title = t('hero_reverted');
+  } else if (summary.openFailed > 0) {
+    tone = 'bad'; icon = '✕'; title = t('hero_failed');
+  } else if (summary.openWarn > 0) {
+    tone = 'warn'; icon = '!'; title = t('hero_warn');
+  } else if (summary.completed > 0) {
+    tone = 'ok'; icon = '✓'; title = t('hero_done');
+  }
+  const bits = summary.total === 0
+    ? t('hero_idle_sub')
+    : [
+      `${summary.completed}/${PIPELINE.length} ${t('hero_stages')}`,
+      `${summary.failed} ${t('hero_earlier_fail')}`,
+      `${summary.openFailed} ${t('hero_open')}`,
+      summary.openWarn ? `${summary.openWarn} ${t('hero_warn_short')}` : null,
+    ].filter(Boolean).join(' · ');
+
+  const rail = el('div', { class: 'hero-rail', 'aria-hidden': 'true' },
+    ...summary.latest.map(ev => el('span', { class: 'rail-seg', 'data-tone': lookOf(LOOKS, ev.status)[0] })));
+  hero.dataset.tone = tone;
+  hero.replaceChildren(
+    el('div', { class: 'hero-main' },
+      el('div', { class: 'hero-icon', 'aria-hidden': 'true' }, icon),
+      el('div', { class: 'hero-copy' }, el('strong', {}, title), el('span', {}, bits))),
+    rail,
+  );
+}
+
 function renderHeader() {
-  const { total, passed, failed, averageMs, lastAt } = data.stats;
+  const summary = currentSummary();
+  const { total, passed, warned, failed, openFailed } = summary;
+  const { averageMs, lastAt } = data.stats;
+
   setNumber('kpi-total', String(total));
   setNumber('kpi-passed', String(passed));
+  setNumber('kpi-warn', String(warned));
   setNumber('kpi-failed', String(failed));
   setNumber('kpi-speed', duration(averageMs));
   setNumber('kpi-last', ago(lastAt));
+
+  byId('kpi-total-sub').textContent = total ? `${passed} + ${warned} + ${failed} = ${total}` : '—';
+  byId('kpi-passed-sub').textContent = t('kpi_pass_note');
+  byId('kpi-warn-sub').textContent = warned ? t('kpi_warn_note') : '0';
+  byId('kpi-failed-sub').textContent = openFailed ? `${openFailed} ${t('kpi_open_some')}` : t('kpi_open_zero');
+
+  const bar = byId('kpi-bar');
+  if (total > 0) {
+    bar.replaceChildren(
+      el('i', { 'data-tone': 'ok', style: `width:${(passed / total) * 100}%` }),
+      el('i', { 'data-tone': 'warn', style: `width:${(warned / total) * 100}%` }),
+      el('i', { 'data-tone': 'bad', style: `width:${(failed / total) * 100}%` }),
+    );
+  } else {
+    bar.replaceChildren();
+  }
+
   byId('project').textContent = data.project;
   const badge = byId('connection');
   badge.dataset.tone = { live: 'ok', demo: 'warn', connecting: 'run', offline: 'bad' }[connection];
@@ -426,34 +592,64 @@ function renderHeader() {
   const words = badge.querySelector('b');
   if (words.textContent !== label) words.textContent = label;
   byId('demo').textContent = connection === 'demo' ? t('demo_stop') : t('demo_start');
+
+  renderHero(summary);
 }
 
 // ---------- pipeline ----------
 
-const eventsOf = ({ stages }) => data.events.filter(event => stages.includes(event.stage));
-const latestOf = stage => eventsOf(stage).at(-1) ?? { status: 'idle' };
+function buildWireDefs() {
+  const mkGrad = (id, c1, c2) => svg('linearGradient', { id, gradientUnits: 'userSpaceOnUse', x1: '0', y1: '0', x2: '100%', y2: '0' },
+    svg('stop', { offset: '0%', 'stop-color': c1, 'stop-opacity': '0.55' }),
+    svg('stop', { offset: '100%', 'stop-color': c2, 'stop-opacity': '0.95' }));
+  const mkArrow = (id, color) => svg('marker', {
+    id, viewBox: '0 0 10 10', refX: '7', refY: '5', markerWidth: '6', markerHeight: '6', orient: 'auto-start-reverse',
+  }, svg('path', { d: 'M 0 1 L 8 5 L 0 9 z', fill: color }));
+  return svg('defs', {},
+    mkGrad('wire-grad-done', '#059669', '#34d399'),
+    mkGrad('wire-grad-run', '#0284c7', '#7dd3fc'),
+    mkArrow('arrow-idle', '#64748b'),
+    mkArrow('arrow-done', '#34d399'),
+    mkArrow('arrow-warn', '#fbbf24'),
+    mkArrow('arrow-bad', '#fb7185'),
+    mkArrow('arrow-active', '#7dd3fc'));
+}
 
 function buildPipeline() {
   const wires = PIPELINE.slice(1).map(({ id }) => svg('g', { id: `wire-${id}`, 'data-wire': 'idle' },
-    svg('path', { class: 'wire-base' }), svg('path', { class: 'wire-light', pathLength: 100 })));
-  const nodes = PIPELINE.map(({ id, icon }) => {
-    const node = button('', { class: 'node', id: `node-${id}`, 'aria-expanded': 'false', 'aria-controls': 'drawer' }, () => openDrawer(id));
-    node.append(svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: icon })), el('b'), el('span'));
+    svg('path', { class: 'wire-glow' }),
+    svg('path', { class: 'wire-base' }),
+    svg('path', { class: 'wire-light', pathLength: 100 })));
+  const nodes = PIPELINE.map(({ id, icon }, index) => {
+    const step = String(index + 1).padStart(2, '0');
+    const cls = index === PIPELINE.length - 1 ? 'node node--climax' : 'node';
+    const node = button('', { class: cls, id: `node-${id}`, 'aria-expanded': 'false', 'aria-controls': 'drawer' }, () => openDrawer(id));
+    node.append(
+      el('span', { class: 'node-step', 'aria-hidden': 'true' }, step),
+      svg('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: icon })),
+      el('b'),
+      el('span', { class: 'node-state' }),
+      el('span', { class: 'node-time' }),
+    );
     return node;
   });
-  byId('pipeline').append(svg('svg', { class: 'wires', 'aria-hidden': 'true' }, ...wires), ...nodes);
+  byId('pipeline').append(svg('svg', { class: 'wires', 'aria-hidden': 'true' }, buildWireDefs(), ...wires), ...nodes);
 }
 
-/** A wave from side to side on a wide screen, and a zigzag from top to bottom on a narrow one. */
+/** Wide wave on desktop, vertical compact timeline on mobile, 2-column zigzag on tablets. */
 function placeStages(width) {
   if (width >= WIDE_PIPELINE) {
     const slot = width / PIPELINE.length;
-    const points = PIPELINE.map((_, index) => ({ x: slot * (index + 0.5), y: index % 2 ? 202 : 78 }));
-    return { points, height: 280, nodeWidth: Math.min(128, slot - 14), bend: { x: 0.5, y: 0 } };
+    const points = PIPELINE.map((_, index) => ({ x: slot * (index + 0.5), y: index % 2 ? 202 : 76 }));
+    return { mode: 'wave', points, height: 282, nodeWidth: Math.min(126, slot - 12), bend: { x: 0.5, y: 0 } };
   }
-  const shift = Math.min(84, width / 2 - 76);
-  const points = PIPELINE.map((_, index) => ({ x: width / 2 + (index % 2 ? shift : -shift), y: 60 + index * 132 }));
-  return { points, height: 120 + (PIPELINE.length - 1) * 132, nodeWidth: 140, bend: { x: 0, y: 0.5 } };
+  if (width < MOBILE_PIPELINE) {
+    const rowH = 60;
+    return { mode: 'mobile', points: [], height: PIPELINE.length * rowH, nodeWidth: width, bend: { x: 0, y: 0.5 } };
+  }
+  const shift = Math.min(96, width / 2 - 84);
+  const points = PIPELINE.map((_, index) => ({ x: width / 2 + (index % 2 ? shift : -shift), y: 66 + index * 124 }));
+  return { mode: 'zigzag', points, height: 132 + (PIPELINE.length - 1) * 124, nodeWidth: 146, bend: { x: 0, y: 0.5 } };
 }
 
 function curve(from, to, bend) {
@@ -461,50 +657,99 @@ function curve(from, to, bend) {
   return `M ${from.x} ${from.y} C ${from.x + dx} ${from.y + dy}, ${to.x - dx} ${to.y - dy}, ${to.x} ${to.y}`;
 }
 
+function trimLine(from, to, offset) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const len = Math.hypot(dx, dy) || 1;
+  return { x: to.x - (dx / len) * offset, y: to.y - (dy / len) * offset };
+}
+
 function layoutPipeline() {
   const box = byId('pipeline');
   const width = box.clientWidth;
   if (!width) return;
-  const { points, height, nodeWidth, bend } = placeStages(width);
-  // The work flows in reading direction.
-  const placed = points.map(({ x, y }) => ({ x: isRtl() ? width - x : x, y }));
-  box.style.height = `${height}px`;
-  box.style.setProperty('--node-width', `${nodeWidth}px`);
+  const layout = placeStages(width);
+  const isMobile = layout.mode === 'mobile';
+  box.classList.toggle('pipeline--mobile', isMobile);
+  box.style.height = `${layout.height}px`;
+  box.style.setProperty('--node-width', `${layout.nodeWidth}px`);
+
+  if (isMobile) {
+    PIPELINE.forEach(({ id }, index) => {
+      const node = byId(`node-${id}`);
+      node.style.left = '0';
+      node.style.top = `${index * 60}px`;
+      if (index) {
+        const x = isRtl() ? width - 25 : 25;
+        const d = `M ${x} ${(index - 1) * 60 + 50} L ${x} ${index * 60 + 2}`;
+        byId(`wire-${id}`).querySelectorAll('path').forEach(p => {
+          p.setAttribute('d', d);
+          p.removeAttribute('marker-end');
+        });
+      }
+    });
+    return;
+  }
+
+  const placed = layout.points.map(({ x, y }) => ({ x: isRtl() ? width - x : x, y }));
   PIPELINE.forEach(({ id }, index) => {
     const node = byId(`node-${id}`);
     node.style.left = `${placed[index].x}px`;
     node.style.top = `${placed[index].y}px`;
     if (!index) return;
-    byId(`wire-${id}`).querySelectorAll('path').forEach(path => path.setAttribute('d', curve(placed[index - 1], placed[index], bend)));
+    const end = trimLine(placed[index - 1], placed[index], 56);
+    const d = curve(placed[index - 1], end, layout.bend);
+    const group = byId(`wire-${id}`);
+    group.querySelectorAll('path').forEach(path => path.setAttribute('d', d));
+    const base = group.querySelector('.wire-base');
+    base.setAttribute('marker-end', `url(#arrow-${group.dataset.wire})`);
   });
 }
 
 function wireState(before, after) {
   if (after.status === 'running') return 'active';
+  if (after.status === 'failed' || after.status === 'error') return 'bad';
+  if (after.status === 'warn') return 'warn';
   return before.status !== 'idle' && after.status !== 'idle' ? 'done' : 'idle';
 }
 
 function renderPipeline() {
   const latest = PIPELINE.map(latestOf);
+  let done = 0;
   PIPELINE.forEach(({ id }, index) => {
     const event = latest[index];
+    if (event.status !== 'idle' && event.status !== 'running') done += 1;
     const node = byId(`node-${id}`);
-    const [label, state] = [node.querySelector('b'), node.querySelector('span')];
-    label.textContent = t(`stage_${id}`);
-    state.textContent = `${lookOf(LOOKS, event.status)[1]} ${statusWords(event)}`;
+    node.querySelector('b').textContent = t(`stage_${id}`);
+    node.querySelector('.node-state').textContent = `${lookOf(LOOKS, event.status)[1]} ${statusWords(event)}`;
+    node.querySelector('.node-time').textContent = Number.isFinite(event.ms) ? duration(event.ms) : '';
     node.setAttribute('aria-expanded', String(openStage === id));
     if (node.dataset.status !== event.status) flash(node);
     node.dataset.status = event.status;
     [node.dataset.tone] = lookOf(LOOKS, event.status);
-    if (index) byId(`wire-${id}`).dataset.wire = wireState(latest[index - 1], event);
+    if (index) {
+      const state = wireState(latest[index - 1], event);
+      const group = byId(`wire-${id}`);
+      group.dataset.wire = state;
+      const base = group.querySelector('.wire-base');
+      if (!byId('pipeline').classList.contains('pipeline--mobile')) {
+        base.setAttribute('marker-end', `url(#arrow-${state})`);
+      }
+    }
   });
+  byId('flow-progress').textContent = `${done} / ${PIPELINE.length}`;
 }
 
 function renderActivity() {
-  const rows = data.events.slice(-SHOWN_ACTIVITY).reverse().map(event => el('li', {},
-    el('b', {}, word('stage', event.stage)), statusPill(event),
-    el('span', { class: 'soft', dir: 'auto' }, String(event.note ?? event.target ?? event.command ?? '')),
-    el('time', { datetime: String(event.at) }, clock(event.at))));
+  const rows = data.events.slice(-SHOWN_ACTIVITY).reverse().map(event => {
+    const rawDetail = String(event.note ?? event.target ?? event.command ?? '');
+  return el('li', {},
+    el('b', {}, word('stage', event.stage)),
+    statusPill(event),
+    el('span', { class: 'soft', dir: 'auto' }, localizeDemo(rawDetail)),
+    el('time', { datetime: String(event.at), dir: 'ltr' }, clock(event.at)));
+  });
+  byId('activity-count').textContent = String(data.events.length);
   byId('activity').replaceChildren(...(rows.length ? rows : [el('li', {}, empty('activity_empty'))]));
 }
 
@@ -515,28 +760,31 @@ function renderFlow() {
 
 // ---------- why a check failed ----------
 
-function failureBox(checks) {
+function failureBox(checks, resolved = false) {
   const failed = listOf(checks).filter(check => listOf(check?.failureLines).length);
   if (!failed.length) return null;
   const parts = failed.flatMap(check => [
     el('h3', { dir: 'auto' }, String(check.name)),
     ...check.failureLines.map(line => el('pre', { dir: 'ltr' }, String(line))),
   ]);
-  return el('div', { class: 'why' }, el('h2', {}, t('why_title')), ...parts);
+  const head = el('div', { class: 'why-head' },
+    el('h2', {}, resolved ? t('why_resolved_title') : t('why_title')),
+    resolved ? pill(['warn', '✓'], t('resolved_badge')) : null);
+  return el('div', { class: resolved ? 'why why--resolved' : 'why' }, head, ...parts);
 }
 
 // ---------- drawer ----------
 
-/** Lists of plain words are shown. Lists of objects are only counted. */
 function factText(value) {
-  if (!Array.isArray(value)) return String(value);
+  if (!Array.isArray(value)) return localizeDemo(String(value));
   return value.every(item => typeof item === 'string') ? value.join(', ') : String(value.length);
 }
 
 function facts(event) {
   const rows = FACTS.filter(name => event[name] !== undefined && event[name] !== null).map(name => [name, factText(event[name])]);
   const all = [['at', clock(event.at)], ...(Number.isFinite(event.ms) ? [['ms', duration(event.ms)]] : []), ...rows];
-  return el('dl', { class: 'facts' }, ...all.flatMap(([name, value]) => [el('dt', {}, t(`field_${name}`)), el('dd', { dir: 'auto' }, value)]));
+  return el('dl', { class: 'facts' }, ...all.map(([name, value]) => el('div', { class: 'fact-tile' },
+    el('dt', {}, t(`field_${name}`)), el('dd', {}, value))));
 }
 
 function history(events) {
@@ -552,9 +800,15 @@ function renderDrawer() {
   const events = eventsOf(stage);
   const latest = latestOf(stage);
   byId('drawer-title').textContent = t(`stage_${stage.id}`);
+  const activeFail = failureBox(latest.checks, false);
+  const priorFail = !activeFail && stage.id === 'gate' ? failureBox(latestFailedGate()?.checks, true) : null;
   const parts = [
-    el('div', {}, statusPill(latest)), el('p', { class: 'soft' }, t(`about_${stage.id}`)),
-    failureBox(latest.checks), events.length ? facts(latest) : null, history(events),
+    el('div', {}, statusPill(latest)),
+    el('p', { class: 'soft' }, t(`about_${stage.id}`)),
+    activeFail,
+    priorFail,
+    events.length ? facts(latest) : null,
+    history(events),
   ];
   byId('drawer-body').replaceChildren(...parts.filter(Boolean));
 }
@@ -563,27 +817,38 @@ function openDrawer(id) {
   openStage = id;
   renderDrawer();
   renderPipeline();
+  document.body.classList.add('drawer-open');
+  byId('drawer-backdrop').hidden = false;
   const drawer = byId('drawer');
   drawer.inert = false;
   drawer.classList.add('open');
   byId('drawer-close').focus();
+  requestAnimationFrame(layoutPipeline);
 }
 
 function closeDrawer() {
   if (!openStage) return;
   const opener = byId(`node-${openStage}`);
   openStage = null;
+  document.body.classList.remove('drawer-open');
+  byId('drawer-backdrop').hidden = true;
   byId('drawer').classList.remove('open');
   opener.focus();
   byId('drawer').inert = true;
   renderPipeline();
+  requestAnimationFrame(layoutPipeline);
 }
 
 // ---------- gate ----------
 
-function checkRow({ name, status, failures, durationMs }) {
-  return el('li', {}, el('b', { dir: 'auto' }, String(name)), statusPill({ status }),
-    failures ? el('span', {}, `${failures} ${t('gate_failures')}`) : null, el('span', { class: 'soft' }, duration(durationMs)));
+function checkRow(maxMs, { name, status, failures, durationMs }) {
+  const pct = Number.isFinite(durationMs) && maxMs > 0 ? Math.max(8, (durationMs / maxMs) * 100) : 0;
+  const [tone] = lookOf(LOOKS, status);
+  return el('li', { 'data-tone': tone },
+    el('div', {}, el('b', { dir: 'ltr' }, String(name)), ' ', statusPill({ status }),
+      failures ? el('span', { class: 'soft' }, ` · ${failures} ${t('gate_failures')}`) : null),
+    el('div', { class: 'check-track', 'aria-hidden': 'true' }, el('span', { class: 'check-fill', style: `width:${pct}%` })),
+    el('span', { class: 'check-ms' }, duration(durationMs)));
 }
 
 function linesCard(title, lines) {
@@ -592,23 +857,43 @@ function linesCard(title, lines) {
     el('ul', {}, ...lines.map(line => el('li', { dir: 'auto' }, String(line)))));
 }
 
-function gateCards(report) {
-  const verdict = el('div', { class: 'card verdict' }, el('strong', {}, t('stage_gate')), statusPill(report),
-    el('span', { class: 'soft' }, clock(report.at)), report.hidden ? el('span', {}, t('gate_hidden')) : null);
-  const checks = listOf(report.checks);
-  const list = checks.length
-    ? el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', {}, t('gate_checks'))), el('ul', { class: 'checks' }, ...checks.map(checkRow)))
-    : null;
-  const changed = Object.values(report.changes ?? {}).flatMap(listOf);
-  return [failureBox(checks), verdict, linesCard(t('gate_changes'), changed), linesCard(t('gate_warnings'), listOf(report.warnings)), list];
-}
-
 function renderGate() {
   const hidden = latestOf(PIPELINE.find(({ id }) => id === 'holdout'));
-  const holdout = el('div', { class: 'card' }, el('div', { class: 'card-head' }, el('h2', {}, t('holdout_title')), statusPill(hidden)),
-    el('p', { class: 'soft' }, t('holdout_note')));
-  const cards = data.gateReport ? gateCards(data.gateReport) : [el('div', { class: 'card' }, empty('gate_empty'))];
-  byId('gate').replaceChildren(...cards.filter(Boolean), holdout);
+  const holdout = el('div', { class: 'card holdout-card', 'data-tone': lookOf(LOOKS, hidden.status)[0] },
+    el('div', { class: 'card-head' },
+      el('h2', {}, t('holdout_title')),
+      pill(lookOf(LOOKS, hidden.status), statusWords(hidden))),
+    el('p', { class: 'soft' }, t('holdout_note')),
+    el('p', { class: 'soft' }, `🔒 ${t('holdout_privacy')}`));
+
+  if (!data.gateReport) {
+    byId('gate').replaceChildren(el('div', { class: 'card' }, empty('gate_empty')), holdout);
+    return;
+  }
+
+  const report = data.gateReport;
+  const checks = listOf(report.checks);
+  const maxMs = Math.max(1, ...checks.map(c => (Number.isFinite(c?.durationMs) ? c.durationMs : 0)));
+  const verdict = el('div', { class: 'card verdict', 'data-tone': lookOf(LOOKS, report.status)[0] },
+    el('div', { class: 'verdict-row' }, el('strong', {}, t('stage_gate')), statusPill(report)),
+    el('div', { class: 'gate-meta' },
+      el('span', {}, `${t('field_at')}: ${clock(report.at)}`),
+      el('span', {}, `${t('field_checks')}: ${checks.length}`),
+      report.hidden ? el('span', {}, t('gate_hidden')) : null));
+
+  const activeFail = failureBox(checks, false);
+  const priorFail = !activeFail ? failureBox(latestFailedGate()?.checks, true) : null;
+  const summaryGrid = el('div', { class: 'gate-summary' }, verdict, holdout);
+  const list = checks.length
+    ? el('div', { class: 'card' },
+      el('div', { class: 'card-head' }, el('h2', {}, t('gate_checks'))),
+      el('ul', { class: 'checks' }, ...checks.map(c => checkRow(maxMs, c))))
+    : null;
+  const changed = Object.values(report.changes ?? {}).flatMap(listOf);
+
+  byId('gate').replaceChildren(
+    ...[activeFail, summaryGrid, list, priorFail, linesCard(t('gate_changes'), changed), linesCard(t('gate_warnings'), listOf(report.warnings))].filter(Boolean),
+  );
 }
 
 // ---------- workbench ----------
@@ -623,7 +908,6 @@ function repeaterRow({ at, target, status, ms, code, note }) {
   return { at, tool: 'repeater', target, status: OUTCOME_OF_STATUS[status] ?? 'warn', ms, code, summary: note };
 }
 
-/** The run log and the events together. With --save-log, both hold the same run, and it is shown once. */
 function workbenchRows() {
   const keyOf = ({ tool, target, ms }) => JSON.stringify([tool, target, ms]);
   const logged = new Set(data.runs.map(keyOf));
@@ -645,7 +929,6 @@ function roundUp(value) {
   return [1, 2, 5, 10].find(step => step * power >= value) * power;
 }
 
-/** A column with a rounded top and a square foot. */
 function columnPath(x, y, width, height) {
   const radius = Math.min(4, width / 2, height);
   return `M ${x} ${y + height} V ${y + radius} Q ${x} ${y} ${x + radius} ${y} H ${x + width - radius} Q ${x + width} ${y} ${x + width} ${y + radius} V ${y + height} Z`;
@@ -653,52 +936,103 @@ function columnPath(x, y, width, height) {
 
 function renderLatency(rows) {
   const box = byId('latency');
+  const statsBox = byId('latency-stats');
   const timed = rows.filter(row => Number.isFinite(row.ms) && row.ms >= 0).slice(-SHOWN_BARS);
   if (!timed.length) {
+    statsBox.replaceChildren();
     box.replaceChildren(empty('latency_empty'));
     return;
   }
-  const [width, height, axis, foot] = [Math.max(260, box.clientWidth), 210, 64, 8];
-  const top = 12;
-  const limit = roundUp(Math.max(1, ...timed.map(row => row.ms)));
-  const yOf = ms => height - foot - (ms / limit) * (height - foot - top);
+  const sorted = timed.map(r => r.ms).sort((a, b) => a - b);
+  const fails = timed.filter(r => r.status === 'fail').length;
+  statsBox.replaceChildren(
+    el('span', { class: 'mini-stat' }, t('stat_min'), el('b', {}, duration(sorted[0]))),
+    el('span', { class: 'mini-stat' }, t('stat_p50'), el('b', {}, duration(percentile(sorted, 50)))),
+    el('span', { class: 'mini-stat' }, t('stat_max'), el('b', {}, duration(sorted.at(-1)))),
+    el('span', { class: 'mini-stat', 'data-tone': fails ? 'bad' : 'idle' }, t('stat_fails'), el('b', {}, String(fails))),
+  );
+
+  const [width, height, axis, foot, top] = [Math.max(260, box.clientWidth), 212, 62, 26, 16];
+  const limit = roundUp(Math.max(100, ...timed.map(row => row.ms)));
+  const maxRoot = Math.sqrt(limit);
+  // Square-root scale makes 40ms edge-case runs visually distinct beside 1.5s spikes.
+  const yOf = ms => height - foot - (Math.sqrt(Math.max(0, ms)) / maxRoot) * (height - foot - top);
   const band = Math.min(28, (width - axis) / timed.length);
   const mirror = (x, size) => (isRtl() ? width - x - size : x);
-  // "end" is the left side of a text in Arabic, so the labels mirror together with the axis.
-  const grid = [0, limit / 2, limit].flatMap(value => [
-    svg('line', { x1: mirror(axis, 0), x2: mirror(width, 0), y1: yOf(value), y2: yOf(value) }),
-    svg('text', { x: mirror(axis - 8, 0), y: yOf(value) + 4, 'text-anchor': 'end' }, duration(value)),
+
+  const rawTicks = [0, limit * 0.04, limit * 0.25, limit].map(v => Math.round(v));
+  const ticks = [...new Set(rawTicks)];
+  const grid = ticks.flatMap((value, idx) => [
+    svg('line', { class: idx === 0 ? 'axis-line' : '', x1: mirror(axis, 0), x2: mirror(width, 0), y1: yOf(value), y2: yOf(value) }),
+    svg('text', { x: mirror(axis - 10, 0), y: yOf(value) + 4, 'text-anchor': isRtl() ? 'start' : 'end', direction: 'ltr' }, duration(value)),
   ]);
+
+  const xTicks = [];
+  const step = Math.max(1, Math.ceil(timed.length / 5));
+  for (let i = 0; i < timed.length; i += step) {
+    const cx = mirror(axis + i * band + band / 2, 0);
+    xTicks.push(svg('text', { x: cx, y: height - 8, 'text-anchor': 'middle', direction: 'ltr' }, `#${i + 1}`));
+  }
+
   const bars = timed.map((row, index) => {
     const x = mirror(axis + index * band, band);
-    const y = Math.min(yOf(row.ms), height - foot - 2);
+    const barW = Math.max(4, band - 2);
+    const minH = 10;
+    const rawY = yOf(row.ms);
+    const y = Math.min(rawY, height - foot - minH);
     const fresh = String(row.at) > newestBar ? ' fresh' : '';
+    const dot = row.status === 'fail'
+      ? svg('circle', { class: 'fail-dot', cx: x + 1 + barW / 2, cy: Math.max(6, y - 6), r: 3 })
+      : null;
     const group = svg('g', { 'data-tone': lookOf(OUTCOMES, row.status)[0] },
-      svg('path', { class: `bar${fresh}`, d: columnPath(x + 1, y, Math.max(1, band - 2), height - foot - y) }),
-      svg('rect', { class: 'hit', x, y: 0, width: band, height }));
-    return withTooltip(group, duration(row.ms), `${row.tool}: ${row.target}`, `${word('outcome', row.status)}, ${clock(row.at)}`);
+      svg('path', { class: `bar${fresh}`, d: columnPath(x + 1, y, barW, height - foot - y) }),
+      dot,
+      svg('rect', { class: 'hit', x, y: 0, width: band, height: height - foot }));
+    return withTooltip(group, duration(row.ms), `#${index + 1} · ${row.tool}: ${row.target}`, `${word('outcome', row.status)}, ${clock(row.at)}`);
   });
   newestBar = String(timed.at(-1).at);
   const legend = Object.entries(OUTCOMES).map(([name, [tone]]) => el('span', { 'data-tone': tone }, el('i', { 'aria-hidden': 'true' }), t(`outcome_${name}`)));
-  const chart = svg('svg', { class: 'chart', viewBox: `0 0 ${width} ${height}`, height, role: 'img', 'aria-label': t('latency_label') }, ...grid, ...bars);
-  box.replaceChildren(chart, el('div', { class: 'legend' }, ...legend));
+  const chart = svg('svg', { class: 'chart', viewBox: `0 0 ${width} ${height}`, height, role: 'img', 'aria-label': t('latency_label') }, ...grid, ...bars, ...xTicks);
+  box.replaceChildren(chart, el('div', { class: 'legend' }, ...legend, el('span', { class: 'scale-note' }, `${t('latency_dir')} · ${t('latency_scale_note')}`)));
 }
 
 function renderMatrix(rows) {
+  const scaleEl = byId('matrix-scale');
   const latest = new Map();
   for (const row of rows.filter(({ tool, target }) => tool === 'matrix' && String(target).includes('#'))) {
     const at = row.target.lastIndexOf('#');
     const spec = row.target.slice(0, at);
     const cases = latest.get(spec) ?? new Map();
-    // Deleting first moves the spec to the end, so the most recent specs are the ones that stay.
     latest.delete(spec);
     latest.set(spec, cases.set(row.target.slice(at + 1), row));
   }
   if (!latest.size) {
+    scaleEl.replaceChildren();
     byId('matrix').replaceChildren(empty('matrix_empty'));
     return;
   }
+  scaleEl.replaceChildren(t('matrix_scale'), el('i', { 'aria-hidden': 'true' }));
   const specs = [...latest].slice(-SHOWN_SPECS);
+  if (specs.length === 1) {
+    const [specName, cases] = specs[0];
+    const maxMs = Math.max(1, ...[...cases.values()].map(r => (Number.isFinite(r.ms) ? r.ms : 0)));
+    const tiles = [...cases.entries()].map(([name, row]) => {
+      const [tone, sign] = lookOf(OUTCOMES, row.status);
+      const pct = Math.max(18, (row.ms / maxMs) * 100);
+      return withTooltip(
+        el('div', { class: 'case-tile', 'data-tone': tone },
+          el('div', { class: 'case-tile-head' }, el('code', { dir: 'ltr' }, name), el('span', { class: 'case-ms' }, `${sign} ${duration(row.ms)}`)),
+          el('div', { class: 'case-meter', 'aria-hidden': 'true' }, el('i', { style: `width:${pct}%` }))),
+        duration(row.ms), `${specName} · ${name}`, word('outcome', row.status), row.summary,
+      );
+    });
+    byId('matrix').replaceChildren(
+      el('p', { class: 'soft', style: 'margin-bottom:8px' }, el('code', { dir: 'ltr' }, specName)),
+      el('div', { class: 'case-grid' }, ...tiles),
+    );
+    return;
+  }
+
   const names = [...new Set(specs.flatMap(([, cases]) => [...cases.keys()]))];
   const cell = row => {
     if (!row) return el('td', {}, '—');
@@ -711,14 +1045,18 @@ function renderMatrix(rows) {
 }
 
 function renderLog(rows) {
+  byId('log-count').textContent = String(rows.length);
   if (!rows.length) {
     byId('log').replaceChildren(empty('log_empty'));
     return;
   }
   const columns = ['time', 'tool', 'target', 'status', 'ms', 'summary'];
   const body = rows.slice(-SHOWN_LOG_ROWS).reverse().map(row => el('tr', {},
-    el('td', { class: 'number' }, clock(row.at)), el('td', {}, String(row.tool)), el('td', { class: 'wide', dir: 'auto' }, String(row.target)),
-    el('td', {}, outcomePill(row.status)), el('td', { class: 'number' }, duration(row.ms)),
+    el('td', { class: 'number' }, clock(row.at)),
+    el('td', {}, String(row.tool)),
+    el('td', { class: 'wide', dir: 'auto' }, String(row.target)),
+    el('td', {}, outcomePill(row.status)),
+    el('td', { class: 'number' }, duration(row.ms)),
     el('td', { class: 'wide', dir: 'auto' }, String(row.summary ?? ''))));
   const head = el('tr', {}, ...columns.map(name => el('th', { scope: 'col' }, t(`column_${name}`))));
   byId('log').replaceChildren(el('table', {}, el('thead', {}, head), el('tbody', {}, ...body)));
@@ -734,7 +1072,6 @@ function renderWorkbench() {
 
 // ---------- agents and lessons ----------
 
-/** What is known about each role after every plan, brief and merge so far. */
 function agentStates() {
   const states = new Map(AGENTS.map(([role]) => [role, { status: 'idle' }]));
   const set = (role, state) => states.has(role) && states.set(role, state);
@@ -750,11 +1087,13 @@ function renderAgents() {
   const states = agentStates();
   byId('agents').replaceChildren(...AGENTS.map(([role, lens]) => {
     const { status, findings } = states.get(role);
-    const look = lookOf(AGENT_LOOKS, status);
+    const hasFindings = Number.isFinite(findings) && findings > 0;
+    const look = hasFindings && status === 'complete' ? ['warn', '!'] : lookOf(AGENT_LOOKS, status);
+    const badgeLabel = hasFindings && status === 'complete' ? t('agent_needs_look') : word('agent', status);
     return el('article', { class: 'card agent', 'data-tone': look[0] },
-      el('div', { class: 'agent-top' }, el('h3', { dir: 'ltr' }, role), pill(look, word('agent', status))),
+      el('div', { class: 'agent-top' }, el('h3', { dir: 'ltr' }, role), pill(look, badgeLabel)),
       el('p', { class: 'soft' }, t(lens)),
-      Number.isFinite(findings) ? el('p', {}, `${findings} ${t('agent_findings')}`) : null);
+      Number.isFinite(findings) ? el('p', { class: 'agent-meta' }, `${hasFindings ? '!' : '·'} ${findingsLabel(findings)}`) : null);
   }));
 }
 
@@ -762,7 +1101,9 @@ function lessonRow({ type, project, tags, summary, fix, evidence }) {
   return el('article', { class: 'lesson' },
     el('div', { class: 'lesson-top' }, pill(['idle', '#'], word('lesson', type)),
       el('span', { class: 'soft', dir: 'auto' }, [project, ...listOf(tags)].filter(Boolean).join(' · '))),
-    el('h3', { dir: 'auto' }, String(summary ?? '')), el('p', { dir: 'auto' }, String(fix ?? '')), el('p', { class: 'soft code', dir: 'auto' }, String(evidence ?? '')));
+    el('h3', { dir: 'auto' }, localizeDemo(String(summary ?? ''))),
+    el('p', { dir: 'auto' }, localizeDemo(String(fix ?? ''))),
+    evidence ? el('span', { class: 'lesson-evidence', dir: 'ltr' }, String(evidence)) : null);
 }
 
 function renderLessons() {
@@ -800,7 +1141,6 @@ function selectTab(name) {
   render();
 }
 
-/** Filter buttons where exactly one is pressed. */
 function buildChips(id, options, current, choose) {
   const chips = options.map(([value, label]) => button(label, { 'aria-pressed': String(value === current) }, pressed => {
     choose(value);
@@ -857,7 +1197,6 @@ function connect() {
     render();
   });
   stream.addEventListener('update', message => receive(JSON.parse(message.data)));
-  // The browser connects again by itself, and then the server sends the whole state.
   stream.addEventListener('error', () => {
     connection = 'offline';
     render();
@@ -884,7 +1223,6 @@ async function playDemo() {
       receive(frame);
     }
   } catch (error) {
-    // The server is gone. The live connection shows that, and keeps trying.
     console.error(error);
     if (thisRun === demoRun) connect();
   }
@@ -905,6 +1243,7 @@ function start() {
   document.querySelector('.tabs').addEventListener('keydown', moveBetweenTabs);
   document.addEventListener('keydown', event => { if (event.key === 'Escape') closeDrawer(); });
   byId('drawer-close').addEventListener('click', closeDrawer);
+  byId('drawer-backdrop').addEventListener('click', closeDrawer);
   byId('language').addEventListener('click', () => setLanguage(isRtl() ? 'en' : 'ar'));
   byId('demo').addEventListener('click', () => (connection === 'demo' ? connect() : playDemo()));
   byId('log-search').addEventListener('input', event => {

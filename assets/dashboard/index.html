@@ -11,27 +11,38 @@
 </head>
 <body>
   <header class="topbar">
-    <div class="brand">
-      <svg viewBox="0 0 32 32" width="34" height="34" aria-hidden="true"><path d="M4 25l8-14 5 8 4-6 7 12" /></svg>
-      <div>
-        <h1 dir="ltr">code-hillclimb</h1>
-        <p id="project" dir="auto"></p>
+    <div class="brand-row">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" width="24" height="24"><path d="M4 25l8-14 5 8 4-6 7 12" /></svg>
+        </div>
+        <div class="brand-text">
+          <h1 dir="ltr">code-hillclimb</h1>
+          <p class="subtitle"><span id="project" dir="auto"></span><span class="dot-sep" aria-hidden="true">·</span><span data-t="brand_sub"></span></p>
+        </div>
       </div>
+      <button id="language" class="button button--lang" type="button"></button>
     </div>
     <div class="actions">
+      <span id="freshness" class="freshness"><span data-t="kpi_last"></span><strong id="kpi-last">—</strong></span>
       <span id="connection" class="badge" role="status"><i aria-hidden="true"></i><b></b></span>
       <button id="demo" class="button button--accent" type="button"></button>
-      <button id="language" class="button" type="button"></button>
     </div>
   </header>
 
   <main>
+    <section id="hero" class="hero" aria-live="polite"></section>
+
     <section class="kpis" data-t-label="kpis">
-      <div class="kpi"><span data-t="kpi_total"></span><strong id="kpi-total">0</strong></div>
-      <div class="kpi" data-tone="ok"><span data-t="kpi_passed"></span><strong id="kpi-passed">0</strong></div>
-      <div class="kpi" data-tone="bad"><span data-t="kpi_failed"></span><strong id="kpi-failed">0</strong></div>
-      <div class="kpi"><span data-t="kpi_speed"></span><strong id="kpi-speed">—</strong></div>
-      <div class="kpi"><span data-t="kpi_last"></span><strong id="kpi-last">—</strong></div>
+      <div class="kpi kpi--total">
+        <div class="kpi-top"><span data-t="kpi_total"></span><strong id="kpi-total">0</strong></div>
+        <div id="kpi-bar" class="kpi-bar" aria-hidden="true"></div>
+        <small id="kpi-total-sub" class="kpi-sub"></small>
+      </div>
+      <div class="kpi" data-tone="ok"><span data-t="kpi_passed"></span><strong id="kpi-passed">0</strong><small id="kpi-passed-sub" class="kpi-sub"></small></div>
+      <div class="kpi" data-tone="warn"><span data-t="kpi_warn"></span><strong id="kpi-warn">0</strong><small id="kpi-warn-sub" class="kpi-sub"></small></div>
+      <div class="kpi" data-tone="bad"><span data-t="kpi_failed"></span><strong id="kpi-failed">0</strong><small id="kpi-failed-sub" class="kpi-sub"></small></div>
+      <div class="kpi" data-tone="run"><span data-t="kpi_speed"></span><strong id="kpi-speed">—</strong><small class="kpi-sub" data-t="kpi_speed_sub"></small></div>
     </section>
 
     <div class="tabs" role="tablist" data-t-label="tabs">
@@ -44,13 +55,16 @@
     <section id="panel-flow" class="panel" role="tabpanel" aria-labelledby="tab-flow">
       <div class="card card--stage">
         <div class="card-head">
-          <h2 data-t="flow_title"></h2>
-          <p data-t="flow_hint"></p>
+          <div>
+            <h2 data-t="flow_title"></h2>
+            <p data-t="flow_hint"></p>
+          </div>
+          <span id="flow-progress" class="flow-progress"></span>
         </div>
         <div id="pipeline" class="pipeline"></div>
       </div>
       <div class="card">
-        <div class="card-head"><h2 data-t="activity_title"></h2></div>
+        <div class="card-head"><h2 data-t="activity_title"></h2><span id="activity-count" class="count-pill"></span></div>
         <ol id="activity" class="activity"></ol>
       </div>
     </section>
@@ -60,29 +74,46 @@
     </section>
 
     <section id="panel-workbench" class="panel" role="tabpanel" aria-labelledby="tab-workbench" hidden>
-      <div class="filters">
-        <div id="log-filters" class="chips" role="group" data-t-label="filter_status"></div>
-        <input id="log-search" type="search" dir="auto" data-t-label="search" data-t-placeholder="search">
-      </div>
       <div class="columns">
-        <div class="card">
-          <div class="card-head"><h2 data-t="latency_title"></h2><p data-t="latency_hint"></p></div>
+        <div class="card card--chart">
+          <div class="card-head">
+            <div>
+              <h2 data-t="latency_title"></h2>
+              <p data-t="latency_hint"></p>
+            </div>
+            <div id="latency-stats" class="mini-stats"></div>
+          </div>
           <div id="latency"></div>
         </div>
         <div class="card">
-          <div class="card-head"><h2 data-t="matrix_title"></h2><p data-t="matrix_hint"></p></div>
+          <div class="card-head">
+            <div>
+              <h2 data-t="matrix_title"></h2>
+              <p data-t="matrix_hint"></p>
+            </div>
+            <span id="matrix-scale" class="scale-legend"></span>
+          </div>
           <div id="matrix" class="scroll"></div>
         </div>
       </div>
       <div class="card">
-        <div class="card-head"><h2 data-t="log_title"></h2></div>
+        <div class="card-head card-head--log">
+          <div class="log-title-row">
+            <h2 data-t="log_title"></h2>
+            <span id="log-count" class="count-pill"></span>
+          </div>
+          <div class="filters">
+            <div id="log-filters" class="chips" role="group" data-t-label="filter_status"></div>
+            <input id="log-search" type="search" dir="auto" data-t-label="search" data-t-placeholder="search">
+          </div>
+        </div>
         <div id="log" class="scroll"></div>
       </div>
     </section>
 
     <section id="panel-agents" class="panel" role="tabpanel" aria-labelledby="tab-agents" hidden>
       <div id="agents" class="agents"></div>
-      <div class="card">
+      <div class="card card--lessons">
         <div class="card-head">
           <h2 data-t="lessons_title"></h2>
           <div id="lesson-filters" class="chips" role="group" data-t-label="filter_type"></div>
@@ -92,6 +123,7 @@
     </section>
   </main>
 
+  <div id="drawer-backdrop" class="drawer-backdrop" hidden></div>
   <aside id="drawer" class="drawer" aria-labelledby="drawer-title" inert>
     <div class="drawer-head">
       <h2 id="drawer-title"></h2>
