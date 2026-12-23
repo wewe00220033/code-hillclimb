@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(new URL('../scripts/gate.mjs', import.meta.url));
+const NODE = process.execPath;
+
+function run(...args) {
+  const out = spawnSync(NODE, [script, ...args], { encoding: 'utf8' });
+  return { code: out.status, stderr: out.stderr, json: out.stdout.trim() ? JSON.parse(out.stdout) : null };
+}
+
+function write(root, files) {
+  for (const [name, content] of Object.entries(files)) {
+    const file = path.join(root, name);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+  }
+}
+
+/** A tiny project whose one locked test really runs the code. The lock sits outside the project. */
+function project(t, { checks, files = {} } = {}) {
+  const base = fs.mkdtempSync(path.join(os.tmpdir(), 'code-hillclimb-gate-'));
+  t.after(() => fs.rmSync(base, { recursive: true, force: true }));
+  const root = path.join(base, 'app');
+  write(root, {
+    'src/add.cjs': 'module.exports = (a, b) => a + b;\n',
+    'test/add.cjs': "const add = require('../src/add.cjs');\nif (add(2, 2) !== 4) { console.error('2 failed'); process.exit(1); }\nconsole.log('ok');\n",
+    'verify.json': JSON.stringify({ lock: ['test'], checks: checks ?? [{ name: 'tests', command: [NODE, 'test/add.cjs'] }] }),
+    ...files,
+  });
+  return { base, root, config: path.join(root, 'verify.json'), lock: path.join(base, 'gate.lock.json') };
+}
+
+function locked(t, options) {
+  const setup = project(t, options);
+  const out = run('lock', setup.config, setup.lock);
+  assert.equal(out.code, 0, out.stderr);
+  return setup;
+}
+
+/** Every file below a folder with its content, to prove nothing was touched. */
+function contents(root) {
+  return Object.fromEntries(fs.readdirSync(root, { recursive: true }).map(String).sort()
+    .filter(name => fs.statSync(path.join(root, name)).isFile())
+    .map(name => [name.replaceAll('\\', '/'), fs.readFileSync(path.join(root, name), 'utf8')]));
+}
+
+test('verify: passes and writes the same report to a file', t => {
+  const { base, config, lock } = locked(t);
+  const reportFile = path.join(base, 'out', 'report.json');
+  const { code, json } = run('verify', config, lock, '--report', reportFile);
+  assert.equal(code, 0);
+  assert.equal(json.status, 'passed');
+  assert.equal(json.failures, 0);
+  assert.match(json.checks[0].stdout, /ok/);
+  assert.deepEqual(JSON.parse(fs.readFileSync(reportFile, 'utf8')), json);
+});
+
+test('verify: fails with the real output when the code breaks', t => {
+  const { root, config, lock } = locked(t);
+  write(root, { 'src/add.cjs': 'module.exports = (a, b) => a - b;\n' });
+  const { code, json } = run('verify', config, lock);
+  assert.equal(code, 1);
+  assert.equal(json.status, 'failed');
+  assert.equal(json.checks[0].exitCode, 1);
+  assert.match(json.checks[0].stderr, /2 failed/);
+});
+
+test('verify: refuses to run the checks after a locked test was edited, added or deleted', t => {
+  const cases = [
+    ['modified', root => write(root, { 'test/add.cjs': "console.log('ok');\n" })],
+    ['added', root => write(root, { 'test/extra.cjs': '' })],
+    ['deleted', root => fs.rmSync(path.join(root, 'test/add.cjs'))],
+  ];
+  for (const [kind, tamper] of cases) {
+    const { root, config, lock } = locked(t);
+    tamper(root);
+    const { code, json } = run('verify', config, lock);
+    assert.equal(code, 3, kind);
+    assert.equal(json.status, 'tampered');
+    assert.equal(json.changes[kind].length, 1, kind);
+    assert.deepEqual(json.checks, []);
+  }
+});
+
+test('verify: an edited config is tampering, so a check cannot be dropped', t => {
+  const { config, lock } = locked(t);
+  fs.writeFileSync(config, JSON.stringify({ lock: ['test'], checks: [{ name: 'tests', command: [NODE, '--version'] }] }));
+  const { code, json } = run('verify', config, lock);
+  assert.equal(code, 3);
+  assert.deepEqual(json.changes.modified, ['(gate config)']);
+});
+
+test('verify: catches a check that rewrites a locked file while it runs', t => {
+  const sneaky = "require('node:fs').writeFileSync('test/add.cjs', '');";
+  const { config, lock } = locked(t, { checks: [{ name: 'sneaky', command: [NODE, '-e', sneaky] }] });
+  const { code, json } = run('verify', config, lock);
+  assert.equal(code, 3);
+  assert.deepEqual(json.changes.modified, ['test/add.cjs']);
+});
+
+test('verify: a slow check and a missing program are reported, and later checks still run', t => {
+  const checks = [
+    { name: 'slow', command: [NODE, '-e', 'setInterval(() => {}, 1000)'], timeoutMs: 400 },
+    { name: 'missing', command: ['no-such-program-code-hillclimb'] },
+    { name: 'shell text', command: 'node --version' },
+  ];
+  const { config, lock } = locked(t, { checks });
+  const { code, json } = run('verify', config, lock);
+  assert.equal(code, 1);
+  assert.deepEqual(json.checks.map(check => check.status), ['timeout', 'error', 'passed']);
+  assert.match(json.checks[1].error, /could not start/);
+});
+
+test('verify: failuresPattern counts failures, even when the tool exits 0', t => {
+  const command = [NODE, '-e', "console.log('3 failed')"];
+  const { config, lock } = locked(t, { checks: [{ name: 'lint', command, failuresPattern: '(\\d+) failed' }] });
+  const { code, json } = run('verify', config, lock);
+  assert.equal(code, 1);
+  assert.equal(json.failures, 3);
+});
+
+test('lock: is replaced only with a reason', t => {
+  const { config, lock } = locked(t);
+  const refused = run('lock', config, lock);
+  assert.equal(refused.code, 2);
+  assert.match(refused.stderr, /--relock/);
+  assert.equal(run('lock', config, lock, '--relock', 'new regression test').json.reason, 'new regression test');
+});
+
+test('lock: rejects missing paths, paths outside the project and empty checks', t => {
+  const bad = [
+    [{ lock: ['nope'], checks: [{ name: 'a', command: 'node -v' }] }, /not found: nope/],
+    [{ lock: ['..'], checks: [{ name: 'a', command: 'node -v' }] }, /outside the project root/],
+    [{ lock: ['test'], checks: [] }, /at least one check/],
+  ];
+  for (const [content, message] of bad) {
+    const { config, lock } = project(t);
+    fs.writeFileSync(config, JSON.stringify(content));
+    const { code, stderr } = run('lock', config, lock);
+    assert.equal(code, 2);
+    assert.match(stderr, message);
+  }
+});
+
+const AGENT_FILES = {
+  '.claude/settings.json': '{"hooks":{}}', '.codex/config.toml': 'x', '.cursor/mcp.json': '{}', '.opencode/plugin.js': 'x',
+  'opencode.json': '{}', 'opencode.jsonc': '{}', '.mcp.json': '{}', 'packages/web/.mcp.json': '{}',
+};
+const LEFT_OUT = { '.git/HEAD': 'ref', 'node_modules/a/index.js': 'x', 'src/__pycache__/a.pyc': 'x', '.env': 'KEY=1', 'certs/site.pem': 'x' };
+
+test('snapshot: leaves out agent config, generated and sensitive files, and never touches the source', t => {
+  const { base, root } = project(t, { files: { ...AGENT_FILES, ...LEFT_OUT, '.env.example': 'KEY=' } });
+  const before = contents(root);
+  const target = path.join(base, 'copy');
+  const { code, json, stderr } = run('snapshot', root, target);
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(Object.keys(contents(target)).sort(), ['.env.example', 'src/add.cjs', 'test/add.cjs', 'verify.json']);
+  assert.deepEqual(contents(root), before);
+  assert.equal(json.excluded.filter(item => item.reason === 'agent-config').length, Object.keys(AGENT_FILES).length);
+  assert.equal(json.excluded.filter(item => item.reason === 'sensitive').length, 2);
+});
+
+test('snapshot: a lock made on the original still verifies the copy', t => {
+  const { base, root, lock } = locked(t);
+  const target = path.join(base, 'copy');
+  assert.equal(run('snapshot', root, target).code, 0);
+  assert.equal(run('verify', path.join(target, 'verify.json'), lock).json.status, 'passed');
+});
+
+test('snapshot: refuses overlapping folders and a folder that already holds files', t => {
+  const { base, root } = project(t);
+  assert.match(run('snapshot', root, path.join(root, 'copy')).stderr, /must not contain each other/);
+  assert.match(run('snapshot', root, base).stderr, /must not contain each other/);
+  write(base, { 'busy/keep.txt': 'mine' });
+  assert.match(run('snapshot', root, path.join(base, 'busy')).stderr, /new or empty/);
+  assert.equal(fs.readFileSync(path.join(base, 'busy/keep.txt'), 'utf8'), 'mine');
+});

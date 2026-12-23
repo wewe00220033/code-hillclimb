@@ -1,0 +1,2 @@
+# Linux cannot run a script whose first line ends with a Windows line ending.
+* text=auto eol=lf

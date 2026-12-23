@@ -1,0 +1,58 @@
+# Sub-agents and adapters
+
+## Sub-agents
+
+`subagents.mjs` prepares and merges the work. It never starts a model. The agent you are talking to does that, with its own tools.
+
+1. **Plan.** `plan --changed <files...>` picks the roles. Documentation alone needs one role. API or back-end files always get wiring, boundary, security and test reviewers.
+2. **Agree on the cost.** Each role is one agent run. Ask before you send code to an outside model, and run `gitleaks` first.
+3. **Write the briefs.**
+
+```text
+node "<skill>/scripts/subagents.mjs" build-briefs <new-folder> --project-desc "A small shop API used by our own site." --scope "src/api and its callers" --roles wiring-auditor,test-auditor --lessons .code-hillclimb/lessons.jsonl
+```
+
+4. **Run them in parallel.** Give each agent its own brief and nothing from the others. They only read, so they cannot get in each other's way.
+5. **Save the replies.** One JSON reply per file, named after the role: `verdicts/wiring-auditor.json`. Save a refusal or an empty reply too. A missing file looks like a role you never planned.
+6. **Merge.** `merge verdicts --project <the folder they read>`.
+
+### Where to run them
+
+- **Claude Code:** one sub-agent per brief, started in the same message so they run together. `Explore` is a read-only agent type.
+- **OpenCode:** one sub-agent per brief. Use an agent whose edit permission is denied.
+- **Antigravity:** one agent or conversation per brief. If it has no read-only setting, give it a `gate.mjs snapshot` copy.
+- **Another maker's model:** `delegate-skills` in its read-only mode, with the brief as the task.
+
+Agent features change between versions. If you are not sure that an agent is read-only, give it a snapshot.
+
+### Reading the merge
+
+- `consensus`: two or more agents pointed at the same line. Read their titles, because they may mean different defects. Agents that use the same model can share the same mistake.
+- `single-agent`: one agent found it. It can still be right. Narrow roles are meant to find different things.
+- `quote-found`: `--project` was given and the quote is in that file. This proves the line exists, not that it is a defect.
+- `quoted`: there is a quote, but nobody checked it.
+- `unverified`: no file and line, no quote, or a quote that is not there. Check it by hand or drop it. Never "fix" it directly.
+- `complete: false`: a reply was refused, incomplete or unreadable. The review has a gap, so say so in the report.
+
+Open the code for every finding before you change anything. Then turn it into a failing test for the gate.
+
+## Adapters
+
+```text
+node "<skill>/scripts/adapters.mjs" list
+node "<skill>/scripts/adapters.mjs" describe gitleaks
+node "<skill>/scripts/adapters.mjs" run gitleaks -- dir ./evidence
+```
+
+What an adapter adds to the plain tool:
+
+- It finds the tool on `PATH`. For `code-review-graph` and `mitmdump`, the `CODE_REVIEW_GRAPH` and `MITMDUMP` environment variables can hold a full path instead.
+- It starts the tool without a shell, so an argument cannot become a command.
+- It masks known secret shapes in the output.
+- It refuses options that break the tool's purpose here: `gitleaks` without redaction, `rg --pre`, `ast-grep` options that edit files, a `mitmdump` server, `code-review-graph` commands other than build and detect-changes, and a debate on a real pull request.
+- `council score`, `council compare` and `debate` need `--allow-model-calls`, because they send code out. Add it only after the user agrees.
+- `hurl` checks the address of every request in the file first. Write the host and port in plain text. Another host needs `--allow-host <host>` before the `--`.
+
+`ast-grep` and `hurl` are optional and show `ready: false` when they are missing. On Linux, only the full name `ast-grep` is used, because `sg` is a system command there.
+
+**Windows `.cmd` files.** Windows runs them only through `cmd.exe`, where an argument can turn into a command. A `.cmd` that only forwards to one `.exe` is replaced by that `.exe`. Anything else shows `ready: false`, which is common for tools installed with npm. Install a build that has an `.exe`, or set the variable above for the two tools that have one. In a repeater spec, use the real program instead of `npm` or `npx`.

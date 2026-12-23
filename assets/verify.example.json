@@ -1,0 +1,25 @@
+{
+  "root": "..",
+  "lock": ["tests", "pyproject.toml"],
+  "checks": [
+    {
+      "name": "tests",
+      "command": ["python", "-m", "pytest", "-q", "-p", "no:cacheprovider"],
+      "timeoutMs": 300000,
+      "failuresPattern": "(\\d+) failed"
+    },
+    {
+      "name": "syntax",
+      "command": ["python", "-m", "compileall", "-q", "src"]
+    },
+    {
+      "name": "smoke run",
+      "command": ["python", "-m", "src.main", "--help"],
+      "timeoutMs": 30000
+    },
+    {
+      "name": "secrets",
+      "command": "gitleaks dir . --redact --no-banner"
+    }
+  ]
+}

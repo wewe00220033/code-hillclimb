@@ -1,0 +1,41 @@
+{
+  "name": "code-hillclimb",
+  "version": "2.0.0",
+  "description": "An agent skill that improves code in small, proven steps: a locked test gate, a local debugging workbench, read-only sub-agent reviews and an optional blind council.",
+  "type": "module",
+  "license": "MIT",
+  "author": "wewe00220033",
+  "homepage": "https://github.com/wewe00220033/code-hillclimb#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wewe00220033/code-hillclimb.git"
+  },
+  "bugs": "https://github.com/wewe00220033/code-hillclimb/issues",
+  "keywords": [
+    "agent-skill",
+    "ai-agents",
+    "claude-code",
+    "opencode",
+    "code-review",
+    "code-quality",
+    "testing",
+    "hill-climbing",
+    "llm-as-a-judge"
+  ],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "status": "node scripts/orchestrate.mjs status",
+    "workbench": "node scripts/orchestrate.mjs workbench"
+  },
+  "files": [
+    "SKILL.md",
+    "CHANGELOG.md",
+    "SECURITY.md",
+    "assets/",
+    "references/",
+    "scripts/"
+  ]
+}

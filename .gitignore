@@ -1,0 +1,18 @@
+# Local state: lessons, run logs and gate reports
+.code-hillclimb/
+before.json
+after.json
+*.log
+
+# Captured traffic holds real cookies and tokens
+*.flow
+*.mitm
+
+# Secrets
+.env
+.env.*
+
+node_modules/
+*.bak
+.DS_Store
+Thumbs.db

@@ -1,0 +1,114 @@
+---
+name: code-hillclimb
+description: Use to stabilise or improve code, back ends, scripts and whole projects with proof - locked tests, a check for half-finished edits and broken wiring, a workbench to replay, compare and stress local commands and endpoints, read-only sub-agent reviews, and optional blind review by models from other makers. Triggers - "code hillclimb", "climb this code", "is this project really working", "review until stable", "كود هيل كلايمب", "راجع المشروع لحد ما يستقر", "شغال بس كله مشاكل". For UI screenshots use design-hillclimb. For a one-line fix, just fix it.
+---
+
+# Code hillclimb
+
+Code has a ground truth: it runs or it does not. So proof comes first and opinions second. A failing check always beats a high score. You build and verify. Never score your own work, never fill a judge's seat, and never swap a model the user chose.
+
+`<skill>` below is the folder of this file. The scripts need Node 18 or newer and nothing else.
+
+## Start
+
+1. Read `.code-hillclimb/config.md` in the project if it exists. `assets/config.example.md` shows the format.
+2. Run `node "<skill>/scripts/orchestrate.mjs" status` to see which tools are ready.
+3. Run `lessons.mjs export-brief --audience builder` and read what earlier work taught.
+4. Pick a mode. The user's choice wins. Otherwise use `orchestrate.mjs route`.
+
+Ask once, together, for what you cannot find out: the scope, the settled decisions, the budget, and permission to send code to outside models.
+
+## Modes
+
+- **adaptive** (default): let `route` pick the lightest mode that fits the files, risk, budget and tools. Move up only when the lighter mode leaves a real question open.
+- **gate-only**: locked checks plus a caller check. No model calls.
+- **guard-only**: apply `clean-code-guard` to code, `test-guard` to tests, `docs-guard` to documents. Use it when there is nothing to lock yet. For behaviour, write a failing test next.
+- **debate**: run `debate-review --local`. One model reviews the diff, another tries to refute it. Needs the `review-main` and `review-debate` lanes.
+- **council-review**: one blind score from three judges through `council.mjs`. Report it and stop. No edits.
+- **full-climb**: the gate until it is clean, then a blind council. For risky changes with tests and a deep budget.
+
+Costs and the full choice list: [modes and routing](references/modes-and-routing.md).
+
+## The gate
+
+Copy `assets/verify.example.json` to `.code-hillclimb/verify.json` and edit it. Lock the tests, their fixtures and the test runner's config. Keep the lock file outside the project.
+
+```text
+node "<skill>/scripts/gate.mjs" lock   <verify.json> <lock.json>
+node "<skill>/scripts/gate.mjs" verify <verify.json> <lock.json> --report <report.json>
+```
+
+- Before you trust a check, break the code on purpose and see it fail.
+- Include one real run of each entry point. A passing import or compile check does not prove a caller still works.
+- Exit 3 means a locked file changed. Restore it. Relock only when the user agrees the check itself was wrong.
+- For half-finished edits, run `code-review-graph build`, then `detect-changes --base <ref>`, and open **every** affected caller, including those in files you did not touch.
+
+## The workbench (v2)
+
+Small tools for finding out what is wrong before you lock it down. Only the council and debate adapters can call models, and only with a flag. The top of each script lists its commands.
+
+- `repeater.mjs run <spec.json>`: replay one saved HTTP request or command with small changes.
+- `comparer.mjs compare <before> <after>`: what changed, with hints about regressions.
+- `matrix.mjs run <spec.json>`: ten ordinary edge cases against one command or local endpoint.
+- `logger.mjs summary`: what ran, what failed and what was slow.
+- `adapters.mjs list`: run `rg`, `ast-grep`, `jq`, `gitleaks`, `mitmdump`, `hurl`, `code-review-graph`, `pytest`, `node --test`, the council and the debate without a shell.
+- `subagents.mjs plan`, `build-briefs`, `merge`: split a review into read-only roles and check their quotes.
+- `orchestrate.mjs workbench`: everything that is ready on this machine.
+
+HTTP stays on this machine. Use `--allow-host` only when the user says they own the system or may test it. Use `--allow-model-calls` only after they agree to send code out.
+
+A workbench finding is a lead, not proof. Open the code, write a failing test, then use the gate.
+
+Details: [workbench and Burp map](references/workbench-and-burp-map.md), [sub-agents and adapters](references/subagents-and-adapters.md).
+
+## Full climb
+
+**Isolate.** Work only in a copy.
+
+1. `gate.mjs snapshot <project> <new-folder>`.
+2. In the copy only: `git init`, `git config core.autocrlf false`, install dependencies, commit the start.
+3. Never run `git reset --hard`, `git clean` or any bulk delete in the user's folder.
+
+**Layer 1: proof.**
+
+1. Turn every known defect into a failing test. Lock. Run `verify` for the baseline.
+2. Make one change for one reason, then `verify`.
+3. Keep it if `failures` went down and nothing that passed now fails. Commit it in the copy. Otherwise restore the last kept commit in the copy.
+4. Log every step in `.code-hillclimb/rounds.md`.
+5. Stop at zero failures, or after **5 steps in a row without a gain**. If you stop with failures left, report what blocks you. Do not start the council on a failing gate.
+
+**Layer 2: blind council.**
+
+1. Run `gitleaks dir <evidence> --redact` before any code leaves the machine. Stop if it finds something.
+2. Build one evidence folder per version: `manifest.json`, `files/`, and the gate report as `checks.json`. Leave out diffs, dates, commit messages and your own reasoning, because they show which version is newer.
+3. Fill `assets/brief-template.md` and `assets/compare-template.md`. Insert `lessons.mjs export-brief`. Describe the project truthfully: see [clarity and framing](references/clarity-and-framing.md).
+4. Score the baseline twice, as `0` and `0b`. The noise is the largest movement, and at least 1.
+5. Each round: change, pass the gate, score, compare blind. **3 rounds at most.**
+6. Optional swap check: `orchestrate.mjs prepare-swap <council-dir> <round>`, then run `compare` again as `<round>s`. A judge who changes sides is `inconsistent` and does not count as a vote for the new version.
+
+**Keep** a round only if the gate passes, a strict majority of the full council picks the new version, and no score drops by more than the noise. Otherwise restore the last kept commit in the copy. Never patch a losing change forward.
+
+**Stop** when every judge gives at least 9 overall with no `high` finding, or after round 3. **Pause** and ask the user after two losing rounds in a row, even if told to continue alone.
+
+**Deliver** a patch from the copy and the report. Apply it to the user's folder only with their approval, then run the gate there.
+
+Commands for `council.mjs`: [modes and routing](references/modes-and-routing.md#council-commands).
+
+## Refusals
+
+If a model refuses, record that judge as `incomplete/refused` and leave the decision pending. Check that the brief is clear and true. Then let the user choose: fix an unclear brief, pick another judge, or stop. Never hide what the project does and never reword a request to get past a refusal. See [clarity and framing](references/clarity-and-framing.md).
+
+## Learn
+
+Record what will matter next time: a real bug's pattern, an attempt that lost, wording that was misread, a settled decision, or a combination that worked. See [self-learning](references/self-learning.md).
+
+## Report
+
+1. What is proven: each check and its result.
+2. What the judges said, as opinion, with any missing or refused votes.
+3. What was kept, what was reverted and why.
+4. What was not tested.
+
+A 9 out of 10 is a convention, not proof of stability. Say "stable" only for what the gate covers.
+
+Windows notes and reused tools: [windows and reuse](references/windows-and-reuse.md).
