@@ -18,6 +18,9 @@
   --tone: var(--idle);
   --radius: 16px;
   --drawer-w: 400px;
+  /* Time has its own blue scale, so that a slow case never looks like a warning. */
+  --heat-low: #14233f;
+  --heat-high: #1d6fa5;
   --sans: "Segoe UI Variable Text", "Segoe UI", "Noto Sans Arabic", "Noto Sans", Tahoma, system-ui, sans-serif;
   --mono: "Cascadia Code", Consolas, "DejaVu Sans Mono", ui-monospace, monospace;
 }
@@ -348,7 +351,7 @@ main { padding-bottom: 44px; }
 }
 .pipeline { position: relative; }
 .wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.wires path { fill: none; stroke-linecap: round; }
+.wires > g > path { fill: none; stroke-linecap: round; }
 .wire-glow { stroke: none; stroke-width: 7; stroke-opacity: 0.24; }
 .wire-base { stroke: rgb(148 163 184 / 28%); stroke-width: 2.5; transition: stroke 320ms; }
 .wire-light { stroke: none; stroke-width: 3; }
@@ -494,37 +497,34 @@ main { padding-bottom: 44px; }
   background: rgb(244 63 94 / 10%);
   box-shadow: var(--specular);
 }
+/* A fixed failure is history, so the box is quiet. Only the bar beside the message still says that it failed. */
 .why--resolved {
-  border-color: rgb(245 158 11 / 42%);
-  background: linear-gradient(180deg, rgb(245 158 11 / 9%), rgb(16 22 38 / 92%));
+  border-color: var(--line-strong);
+  background: linear-gradient(180deg, rgb(148 163 184 / 8%), rgb(16 22 38 / 92%));
 }
 .why-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .why h3 { margin: 8px 0 5px; color: var(--ink-soft); font-size: 13px; }
 .why pre {
   margin: 0 0 6px;
-  padding: 9px 12px;
+  padding: 10px 13px;
   border-radius: 9px;
-  color: #ffe4e6;
+  color: var(--ink-soft);
   background: rgb(6 10 19 / 76%);
-  border: 1px solid rgb(244 63 94 / 22%);
+  border: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.6;
   white-space: pre-wrap;
   word-break: normal;
-  overflow-wrap: break-word;
-  overflow-x: auto;
+  overflow-wrap: anywhere;
   text-align: left;
 }
-.why--resolved pre { color: #fef3c7; border-color: rgb(245 158 11 / 22%); }
-
-.why pre.fail-key {
-  border-inline-start: 3px solid #fb7185;
-  color: #fff1f2;
-  font-weight: 600;
-  background: rgb(136 19 55 / 26%);
-}
-.why--resolved pre.fail-key {
-  border-inline-start: 3px solid #fbbf24;
-  color: #fffbeb;
-  background: rgb(120 53 15 / 30%);
+.why pre.fail-key { border-inline-start: 3px solid #fb7185; }
+.why pre strong {
+  display: block;
+  margin-top: 3px;
+  color: #fecdd3;
+  font-size: 14px;
+  font-weight: 700;
 }
 .checks li {
   display: grid;
@@ -605,7 +605,7 @@ main { padding-bottom: 44px; }
 .chart { display: block; width: 100%; }
 .chart text { fill: var(--ink-soft); font: 11.5px var(--sans); }
 .chart .x-dir { fill: var(--ink-dim); font-weight: 600; }
-.chart line { stroke: rgb(148 163 184 / 16%); stroke-dasharray: 3 4; }
+.chart line { stroke: rgb(148 163 184 / 24%); stroke-dasharray: 3 4; }
 .chart .axis-line { stroke: rgb(148 163 184 / 30%); stroke-dasharray: none; }
 .chart .bar { fill: var(--tone); opacity: 0.92; }
 .chart .bar.fresh { transform-box: fill-box; transform-origin: bottom; animation: grow 380ms ease-out; }
@@ -619,21 +619,20 @@ main { padding-bottom: 44px; }
 .scale-legend {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  color: var(--ink-dim);
-  font-size: 11.5px;
+  gap: 7px;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 .scale-legend i {
   display: inline-block;
-  width: 48px;
-  height: 7px;
+  width: 72px;
+  height: 9px;
   border-radius: 999px;
-  background: linear-gradient(90deg, #059669, #10b981, #2dd4bf, #f59e0b);
+  background: linear-gradient(90deg, var(--heat-low), var(--heat-high));
 }
-[dir="rtl"] .scale-legend i {
-  background: linear-gradient(270deg, #059669, #10b981, #2dd4bf, #f59e0b);
-}
+[dir="rtl"] .scale-legend i { background: linear-gradient(270deg, var(--heat-low), var(--heat-high)); }
 
 .case-grid {
   display: grid;
@@ -641,30 +640,28 @@ main { padding-bottom: 44px; }
   gap: 7px;
 }
 .case-tile {
-  display: grid;
-  gap: 4px;
-  padding: 7px 10px;
-  border-radius: 10px;
-  border: 1px solid color-mix(in srgb, var(--case-color, var(--tone)) 36%, var(--line));
-  background: color-mix(in srgb, var(--case-color, var(--tone)) 10%, #0a1222);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid rgb(148 163 184 / 18%);
+  background: color-mix(in srgb, var(--heat-high) var(--heat, 0%), var(--heat-low));
 }
-.case-tile-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
-.case-tile code { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; }
-.case-prior-flag {
-  color: #fbbf24;
-  font-size: 11px;
-  font-weight: 700;
-  margin-inline-end: 2px;
-}
+.case-tile[data-tone="warn"], .case-tile[data-tone="bad"] { border: 2px solid var(--tone); }
+.case-sign { flex: none; font-style: normal; font-weight: 700; color: color-mix(in srgb, var(--tone) 60%, white); }
+.case-tile code { color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.case-prior-flag { flex: none; color: var(--ink-soft); font-size: 13px; font-weight: 700; }
 .case-ms {
-  color: color-mix(in srgb, var(--case-color, var(--tone)) 78%, white);
-  font: 600 11.5px/1 var(--mono);
+  margin-inline-start: auto;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   unicode-bidi: isolate;
 }
-.case-meter { height: 5px; border-radius: 999px; overflow: hidden; background: rgb(148 163 184 / 15%); }
-.case-meter i { display: block; height: 100%; border-radius: inherit; background: var(--case-color, var(--tone)); }
 
 table { width: 100%; border-collapse: collapse; }
 th, td { padding: 9px 10px; border-top: 1px solid var(--line); text-align: start; vertical-align: middle; font-size: 13px; }
@@ -672,6 +669,7 @@ thead th { border-top: 0; color: var(--ink-soft); font-size: 12.5px; font-weight
 td.number { font-variant-numeric: tabular-nums; white-space: nowrap; unicode-bidi: isolate; }
 td.wide { min-width: 180px; overflow-wrap: anywhere; text-align: start; }
 td.wide .target-chip { display: inline-block; unicode-bidi: isolate; }
+.target-note { display: block; font-size: 12.5px; }
 
 .heat { border-collapse: separate; border-spacing: 4px; width: auto; min-width: 100%; }
 .heat th, .heat td { padding: 6px 10px; border: 0; }
@@ -767,7 +765,6 @@ td.wide .target-chip { display: inline-block; unicode-bidi: isolate; }
 .drawer.open, [dir="rtl"] .drawer.open { visibility: visible; transform: none; }
 .drawer-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 .drawer .activity li { gap: 6px 10px; justify-content: space-between; }
-.drawer .why pre { max-width: 100%; white-space: pre; overflow-x: auto; overflow-wrap: normal; }
 
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .fact-tile {

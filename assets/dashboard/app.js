@@ -19,12 +19,12 @@ const TEXT = {
     close: 'إغلاق',
     brand_sub: 'مراقب محلي · 127.0.0.1',
     kpis: 'أرقام سريعة',
-    kpi_total: 'إجمالي التشغيلات',
+    kpi_total: 'تشغيلات المراحل',
     kpi_passed: 'الناجح',
     kpi_warn: 'تنبيهات',
     kpi_failed: 'فشل سابق',
-    kpi_speed: 'متوسط السرعة',
-    kpi_speed_sub: 'لكل تشغيل منتهي',
+    kpi_speed: 'متوسط المرحلة',
+    kpi_speed_sub: 'لكل تشغيل مرحلة',
     kpi_last: 'آخر تحديث',
     kpi_open_zero: '0 مفتوح الآن',
     kpi_open_some: 'مفتوح الآن',
@@ -50,9 +50,9 @@ const TEXT = {
     hero_warn: 'كل المراحل خلصت مع تنبيه محتاج نظرة',
     hero_done: 'المراحل المسجلة انتهت',
     hero_stages: 'مراحل',
-    hero_earlier_fail: 'فشل سابق',
-    hero_open: 'مفتوح',
+    hero_open: 'فشل مفتوح',
     hero_warn_short: 'تنبيه',
+    hero_review: 'راجع ملاحظات',
     flow_title: 'رحلة التعديل خطوة بخطوة',
     flow_hint: 'اضغط على أي مرحلة عشان تشوف تفاصيلها',
     activity_title: 'آخر اللي حصل',
@@ -70,6 +70,11 @@ const TEXT = {
     stage_repeater: 'إعادة طلب',
     stage_lessons: 'درس جديد',
     stage_init: 'اقتراح إعدادات',
+    command_build: 'تجهيز فولدر الأدلة',
+    command_check: 'فحص فولدر الأدلة',
+    command_plan: 'اختيار المراجعين',
+    'command_build-briefs': 'كتابة تكليف كل مراجع',
+    command_merge: 'جمع ردود المراجعين',
     about_snapshot: 'نسخة من المشروع يشتغل عليها الوكيل، فالأصل مايتغيرش.',
     about_lock: 'بصمة لملفات الاختبارات، عشان لو حد عدّلها النتيجة تترفض.',
     about_gate: 'تشغيل الفحوصات الحقيقية. دي اللي بتحكم قبل أي رأي.',
@@ -123,30 +128,27 @@ const TEXT = {
     outcome_warn: 'تنبيه',
     outcome_fail: 'فشل',
     search: 'دوّر في السجل',
-    latency_title: 'زمن كل تشغيل',
-    latency_hint: 'آخر 40 تشغيل بمقياس جذري يوضّح الأزمنة الصغيرة والكبيرة',
+    latency_title: 'زمن أوامر الفحص',
+    latency_hint: 'كل عمود أمر واحد، على مقياس جذري',
     latency_label: 'رسم أعمدة لزمن آخر التشغيلات. نفس الأرقام في جدول السجل.',
     latency_empty: 'مفيش أزمنة تطابق الفلتر.',
-    latency_dir: 'الأقدم → الأحدث',
-    latency_scale_note: 'مقياس جذري (sqrt)',
+    latency_dir: 'الأقدم ← الأحدث',
     stat_min: 'الأسرع',
     stat_p50: 'الوسيط',
     stat_max: 'الأبطأ',
     stat_fails: 'فشل',
     matrix_title: 'شبكة حالات الحافة',
     matrix_hint: 'آخر نتيجة وزمن لكل حالة',
-    matrix_scale: 'أسرع ← أبطأ',
     matrix_prior_fail: 'فشلت سابقاً واتصلحت',
     matrix_case: 'الحالة',
     matrix_empty: 'مفيش نتايج matrix تطابق الفلتر.',
-    log_title: 'سجل التشغيلات',
+    log_title: 'سجل أوامر الفحص',
     log_empty: 'مفيش تشغيلات تطابق الفلتر.',
     column_time: 'الوقت',
     column_tool: 'الأداة',
     column_target: 'الهدف',
     column_status: 'الحالة',
     column_ms: 'المدة',
-    column_summary: 'الملخص',
     agent_idle: 'لسه',
     agent_planned: 'في الخطة',
     agent_briefed: 'التكليف جاهز',
@@ -181,12 +183,12 @@ const TEXT = {
     close: 'Close',
     brand_sub: 'Local verifier · 127.0.0.1',
     kpis: 'Key numbers',
-    kpi_total: 'Total runs',
+    kpi_total: 'Stage runs',
     kpi_passed: 'Passed',
     kpi_warn: 'Warnings',
     kpi_failed: 'Failed earlier',
-    kpi_speed: 'Average time',
-    kpi_speed_sub: 'Per finished run',
+    kpi_speed: 'Average stage',
+    kpi_speed_sub: 'Per stage run',
     kpi_last: 'Updated',
     kpi_open_zero: '0 open now',
     kpi_open_some: 'open now',
@@ -212,9 +214,9 @@ const TEXT = {
     hero_warn: 'All stages finished with a warning to review',
     hero_done: 'Recorded stages complete',
     hero_stages: 'stages',
-    hero_earlier_fail: 'failed earlier',
-    hero_open: 'open',
+    hero_open: 'open failure',
     hero_warn_short: 'warning',
+    hero_review: 'Review the notes of',
     flow_title: 'The change, step by step',
     flow_hint: 'Select a stage to inspect details and history',
     activity_title: 'Latest activity',
@@ -232,6 +234,11 @@ const TEXT = {
     stage_repeater: 'Repeater',
     stage_lessons: 'New lesson',
     stage_init: 'Config suggestion',
+    command_build: 'Prepared the evidence folder',
+    command_check: 'Checked the evidence folder',
+    command_plan: 'Picked the reviewers',
+    'command_build-briefs': 'Wrote a brief for each reviewer',
+    command_merge: 'Merged the reviewers\' replies',
     about_snapshot: 'A copy of the project for the agent to work in, so the original does not change.',
     about_lock: 'A fingerprint of the test files. If anyone edits them, the result is refused.',
     about_gate: 'The real checks. They decide before any opinion does.',
@@ -285,30 +292,27 @@ const TEXT = {
     outcome_warn: 'Warning',
     outcome_fail: 'Failed',
     search: 'Search the log',
-    latency_title: 'Time per run',
-    latency_hint: 'Last 40 runs on a square-root scale so fast & slow runs stay legible',
+    latency_title: 'Time per tool run',
+    latency_hint: 'One bar per run, on a square-root scale',
     latency_label: 'Bar chart of how long the latest runs took. The log table has the same numbers.',
     latency_empty: 'No timed runs match the filter.',
     latency_dir: 'Oldest → Latest',
-    latency_scale_note: 'sqrt scale',
     stat_min: 'Min',
     stat_p50: 'p50',
     stat_max: 'Max',
     stat_fails: 'Fails',
     matrix_title: 'Edge cases',
     matrix_hint: 'Latest result & timing per case',
-    matrix_scale: 'Faster → Slower',
     matrix_prior_fail: 'Crashed earlier, now fixed',
     matrix_case: 'Case',
     matrix_empty: 'No matrix results match the filter.',
-    log_title: 'Run log',
+    log_title: 'Tool run log',
     log_empty: 'No runs match the filter.',
     column_time: 'Time',
     column_tool: 'Tool',
     column_target: 'Target',
     column_status: 'Status',
     column_ms: 'Duration',
-    column_summary: 'Summary',
     agent_idle: 'Not yet',
     agent_planned: 'Planned',
     agent_briefed: 'Brief ready',
@@ -527,6 +531,12 @@ function setNumber(id, value) {
   if (id !== 'kpi-last') flash(node);
 }
 
+/** Names the reviewers who left findings. A warning from anywhere else is only counted. */
+function reviewHint(openWarn) {
+  const names = [...agentStates()].filter(([, { findings }]) => findings > 0).map(([role]) => `\u2068${role}\u2069`);
+  return names.length ? `${t('hero_review')} ${names.join(' · ')}` : `${openWarn} ${t('hero_warn_short')}`;
+}
+
 function renderHero(summary) {
   const hero = byId('hero');
   let tone = 'idle';
@@ -545,13 +555,13 @@ function renderHero(summary) {
   } else if (summary.completed > 0) {
     tone = 'ok'; icon = '✓'; title = t('hero_done');
   }
+  // The cards beside it have the counts. This line says how far the climb is, and what to do next.
   const bits = summary.total === 0
     ? t('hero_idle_sub')
     : [
       `${summary.completed}/${PIPELINE.length} ${t('hero_stages')}`,
-      `${summary.failed} ${t('hero_earlier_fail')}`,
-      `${summary.openFailed} ${t('hero_open')}`,
-      summary.openWarn ? `${summary.openWarn} ${t('hero_warn_short')}` : null,
+      summary.openFailed ? `${summary.openFailed} ${t('hero_open')}` : null,
+      summary.openWarn ? reviewHint(summary.openWarn) : null,
     ].filter(Boolean).join(' · ');
 
   const rail = el('div', { class: 'hero-rail', 'aria-hidden': 'true' },
@@ -580,6 +590,8 @@ function renderHeader() {
   byId('kpi-total-sub').textContent = total ? `${passed} + ${warned} + ${failed} = ${total}` : '—';
   byId('kpi-passed-sub').textContent = t('kpi_pass_note');
   byId('kpi-warn-sub').textContent = warned ? t('kpi_warn_note') : '0';
+  // Red means that something is broken now. A failure that was fixed is only history.
+  byId('kpi-failed').closest('.kpi').dataset.tone = openFailed ? 'bad' : 'idle';
   byId('kpi-failed-sub').textContent = openFailed ? `${openFailed} ${t('kpi_open_some')}` : t('kpi_open_zero');
 
   const bar = byId('kpi-bar');
@@ -749,16 +761,33 @@ function renderPipeline() {
   byId('flow-progress').textContent = `${done} / ${PIPELINE.length}`;
 }
 
+/** A start is news only until the same stage reports its end. */
+function currentEvents() {
+  const ended = new Set();
+  return [...data.events].reverse().filter(event => {
+    if (event.status === 'running') return !ended.has(event.stage);
+    ended.add(event.stage);
+    return true;
+  });
+}
+
+function activityDetail({ note, target, command, findings, failures }) {
+  const what = note ?? target ?? (command === undefined ? undefined : word('command', command));
+  return [
+    what === undefined ? null : localizeDemo(String(what)),
+    failures > 0 ? `${t('field_failures')}: ${failures}` : null,
+    findings > 0 ? `${t('field_findings')}: ${findings}` : null,
+  ].filter(Boolean).join(' · ');
+}
+
 function renderActivity() {
-  const rows = data.events.slice(-SHOWN_ACTIVITY).reverse().map(event => {
-    const rawDetail = String(event.note ?? event.target ?? event.command ?? '');
-  return el('li', {},
+  const events = currentEvents();
+  const rows = events.slice(0, SHOWN_ACTIVITY).map(event => el('li', {},
     el('b', {}, word('stage', event.stage)),
     statusPill(event),
-    el('span', { class: 'soft', dir: 'auto' }, localizeDemo(rawDetail)),
-    el('time', { datetime: String(event.at), dir: 'ltr' }, clock(event.at)));
-  });
-  byId('activity-count').textContent = String(data.events.length);
+    el('span', { class: 'soft' }, el('bdi', {}, activityDetail(event))),
+    el('time', { datetime: String(event.at), dir: 'ltr' }, clock(event.at))));
+  byId('activity-count').textContent = String(events.length);
   byId('activity').replaceChildren(...(rows.length ? rows : [el('li', {}, empty('activity_empty'))]));
 }
 
@@ -769,20 +798,26 @@ function renderFlow() {
 
 // ---------- why a check failed ----------
 
+/** A long test name may only break after "/" or "::", so that it can still be read. */
+const breakable = text => text.split(/(?<=\/|::)/).flatMap(part => [part, el('wbr')]);
+
+/** pytest writes "FAILED where - why". The reason gets its own line, and copying gives the same text. */
+function failureLine(text) {
+  const [, where, why] = /^(FAILED \S+ - )(.+)$/.exec(text) ?? [];
+  if (why) return el('pre', { dir: 'ltr', class: 'fail-key' }, ...breakable(where), el('strong', {}, why));
+  return el('pre', { dir: 'ltr', class: /Error:|Exception|FAILED/.test(text) ? 'fail-key' : null }, ...breakable(text));
+}
+
 function failureBox(checks, resolved = false) {
   const failed = listOf(checks).filter(check => listOf(check?.failureLines).length);
   if (!failed.length) return null;
   const parts = failed.flatMap(check => [
     el('h3', { dir: 'auto' }, String(check.name)),
-    ...check.failureLines.map(line => {
-      const text = String(line);
-      const cls = /AssertionError|Error:|Exception|FAILED/i.test(text) ? 'fail-key' : null;
-      return el('pre', { dir: 'ltr', class: cls }, text);
-    }),
+    ...check.failureLines.map(line => failureLine(String(line))),
   ]);
   const head = el('div', { class: 'why-head' },
     el('h2', {}, resolved ? t('why_resolved_title') : t('why_title')),
-    resolved ? pill(['warn', '✓'], t('resolved_badge')) : null);
+    resolved ? pill(['ok', '✓'], t('resolved_badge')) : null);
   return el('div', { class: resolved ? 'why why--resolved' : 'why' }, head, ...parts);
 }
 
@@ -953,6 +988,7 @@ function renderLatency(rows) {
   const box = byId('latency');
   const statsBox = byId('latency-stats');
   const timed = rows.filter(row => Number.isFinite(row.ms) && row.ms >= 0).slice(-SHOWN_BARS);
+  byId('latency-count').textContent = String(timed.length);
   if (!timed.length) {
     statsBox.replaceChildren();
     box.replaceChildren(empty('latency_empty'));
@@ -975,7 +1011,8 @@ function renderLatency(rows) {
   const band = Math.min(28, (width - axis) / timed.length);
   const mirror = (x, size) => (isRtl() ? width - x - size : x);
 
-  const rawTicks = [0, limit * 0.04, limit * 0.25, limit].map(v => Math.round(v));
+  // The squares of 0, 1/4, 1/2, 3/4 and 1 are evenly spaced on this scale.
+  const rawTicks = [0, 1 / 16, 1 / 4, 9 / 16, 1].map(part => Math.round(part * limit));
   const ticks = [...new Set(rawTicks)];
   const grid = ticks.flatMap((value, idx) => [
     svg('line', { class: idx === 0 ? 'axis-line' : '', x1: mirror(axis, 0), x2: mirror(width, 0), y1: yOf(value), y2: yOf(value) }),
@@ -1014,7 +1051,7 @@ function renderLatency(rows) {
   newestBar = String(timed.at(-1).at);
   const legend = Object.entries(OUTCOMES).map(([name, [tone]]) => el('span', { 'data-tone': tone }, el('i', { 'aria-hidden': 'true' }), t(`outcome_${name}`)));
   const chart = svg('svg', { class: 'chart', viewBox: `0 0 ${width} ${height}`, height, role: 'img', 'aria-label': t('latency_label') }, ...grid, ...bars, ...xTicks);
-  box.replaceChildren(chart, el('div', { class: 'legend' }, ...legend, el('span', { class: 'scale-note' }, `${t('latency_dir')} · ${t('latency_scale_note')}`)));
+  box.replaceChildren(chart, el('div', { class: 'legend' }, ...legend, el('span', { class: 'scale-note' }, t('latency_dir'))));
 }
 
 function renderMatrix(rows) {
@@ -1032,7 +1069,7 @@ function renderMatrix(rows) {
     byId('matrix').replaceChildren(empty('matrix_empty'));
     return;
   }
-  scaleEl.replaceChildren(t('matrix_scale'), el('i', { 'aria-hidden': 'true' }));
+  scaleEl.replaceChildren();
   const specs = [...latest].slice(-SHOWN_SPECS);
   if (specs.length === 1) {
     const [specName, cases] = specs[0];
@@ -1040,24 +1077,19 @@ function renderMatrix(rows) {
     const minMs = Math.min(...times);
     const maxMs = Math.max(minMs + 1, ...times);
     const priorFails = new Set(rows.filter(r => r.tool === 'matrix' && r.status === 'fail').map(r => r.target));
-    const speedColor = (status, ratio) => {
-      if (status === 'fail') return '#f43f5e';
-      if (status === 'warn' || ratio > 0.78) return '#f59e0b';
-      if (ratio > 0.45) return '#2dd4bf';
-      return '#10b981';
-    };
+    scaleEl.replaceChildren(el('bdi', {}, duration(minMs)), el('i', { 'aria-hidden': 'true' }), el('bdi', {}, duration(maxMs)));
     const tiles = [...cases.entries()].map(([name, row]) => {
       const [tone, sign] = lookOf(OUTCOMES, row.status);
       const ratio = (row.ms - minMs) / (maxMs - minMs);
-      const pct = Math.max(18, Math.min(100, 18 + ratio * 82));
       const wasFailed = row.status !== 'fail' && priorFails.has(`${specName}#${name}`);
-      const color = speedColor(row.status, ratio);
+      // The fill is the time, on the scale of the legend. Only the sign and the border say whether the case passed.
+      const heat = Number.isFinite(ratio) ? Math.round(ratio * 100) : 0;
       return withTooltip(
-        el('div', { class: 'case-tile', 'data-tone': tone, style: `--case-color:${color}` },
-          el('div', { class: 'case-tile-head' },
-            el('code', { dir: 'ltr' }, name),
-            el('span', { class: 'case-ms' }, wasFailed ? el('span', { class: 'case-prior-flag', title: t('matrix_prior_fail') }, '↺ ') : null, `${sign} ${duration(row.ms)}`)),
-          el('div', { class: 'case-meter', 'aria-hidden': 'true' }, el('i', { style: `width:${pct}%` }))),
+        el('div', { class: 'case-tile', 'data-tone': tone, style: `--heat:${heat}%` },
+          el('i', { class: 'case-sign', 'aria-hidden': 'true' }, sign),
+          el('code', { dir: 'ltr' }, name),
+          wasFailed ? el('span', { class: 'case-prior-flag', title: t('matrix_prior_fail') }, '↺') : null,
+          el('span', { class: 'case-ms' }, duration(row.ms))),
         duration(row.ms), `${specName} · ${name}`, wasFailed ? t('matrix_prior_fail') : word('outcome', row.status), row.summary,
       );
     });
@@ -1085,14 +1117,14 @@ function renderLog(rows) {
     byId('log').replaceChildren(empty('log_empty'));
     return;
   }
-  const columns = ['time', 'tool', 'target', 'status', 'ms', 'summary'];
+  const columns = ['time', 'tool', 'target', 'status', 'ms'];
   const body = rows.slice(-SHOWN_LOG_ROWS).reverse().map(row => el('tr', {},
     el('td', { class: 'number', dir: 'ltr' }, clock(row.at)),
     el('td', {}, String(row.tool)),
-    el('td', { class: 'wide' }, el('span', { class: 'target-chip', dir: 'ltr' }, String(row.target))),
+    el('td', { class: 'wide' }, el('span', { class: 'target-chip', dir: 'ltr' }, String(row.target)),
+      row.summary ? el('span', { class: 'soft target-note' }, el('bdi', {}, String(row.summary))) : null),
     el('td', {}, outcomePill(row.status)),
-    el('td', { class: 'number' }, duration(row.ms)),
-    el('td', { class: 'wide', dir: 'auto' }, String(row.summary ?? ''))));
+    el('td', { class: 'number' }, duration(row.ms))));
   const head = el('tr', {}, ...columns.map(name => el('th', { scope: 'col' }, t(`column_${name}`))));
   byId('log').replaceChildren(el('table', {}, el('thead', {}, head), el('tbody', {}, ...body)));
 }

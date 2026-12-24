@@ -4,6 +4,13 @@ before.json
 after.json
 *.log
 
+# Design councils and the Windows build
+.hillclimb/
+judge-reports/
+build/
+dist/
+__pycache__/
+
 # Captured traffic holds real cookies and tokens
 *.flow
 *.mitm

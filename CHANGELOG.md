@@ -1,10 +1,30 @@
 # Changelog
 
+## 2.6.0 - 2026-12-24
+
+### Added
+
+- `packaging/`: a Windows desktop app, `CodeHillclimb.exe`, that shows the live dashboard in its own window. It has a build script, an installer that needs no administrator rights, and an uninstaller.
+- `dashboard.mjs start --until-stdin-ends`: stops the server when the program that started it closes or crashes.
+- Dashboard: the banner names the reviewer who left findings.
+
+### Changed
+
+- Dashboard redesigned through 4-judge blind `/design-hillclimb` (`judge-kimi`, `judge-opus`, `judge-carbon`, `judge-fable`, `noise=1`): Round 3 kept `4/4` unanimous win; Round 4 reverted honestly (`3/4` vote).
+- Dashboard numbers say what they count (`Stage runs`, `Time per tool run`), and the color of an edge case shows only its time.
+- Dashboard activity: a stage that has finished no longer shows its start as "Running", and commands are described in words.
+
+### Fixed
+
+- Dashboard: SVG pipeline arrowheads were hidden by `.wires path { fill: none; }`; scoped to `.wires > g > path` so arrowheads render with their marker colors.
+- Dashboard: a long failure line was cut in the stage details, so the assertion could not be read. It now wraps, and the reason has its own line.
+- Dashboard: an empty `Summary` column took a third of the run log. A summary now shows under its target.
+
 ## 2.5.0 - 2026-12-23
 
 ### Changed
 
-- Redesigned the live dashboard through two winning blind `/design-hillclimb` rounds (`3–0` Round 1, `3–0` Round 2, `0 high` findings from all three independent judges), followed by 4 targeted Playwright-verified micro-fixes:
+- Redesigned the live dashboard through two winning blind `/design-hillclimb` rounds (`3–0` Round 1, `3–0` Round 2; note: Round 1 still reported high findings and judge noise was not measured cleanly until v2.6.0), followed by 4 targeted Playwright-verified micro-fixes:
   - Unified compact command strip combining the round status banner, 9-segment progress rail, and 5 state-tinted KPI cards (`Passed + Warnings + Failed earlier = Total runs`, clearly separated from `9/9 stages`).
   - Upgraded Bezier SVG workflow pipeline with glow halos, arrowheads, step badges (`01`–`09`), duration pills, climax decision node, active cyan selection ring while inspecting a stage, and a compact vertical timeline showing all 9 stages on `390×844` mobile.
   - Desktop drawer reflow (no longer covering the end of the pipeline), backdrop scrim on narrow screens, 2-column stat tiles, clean non-stale history (`running` start markers filtered out), and unbroken horizontal-scroll failure lines.

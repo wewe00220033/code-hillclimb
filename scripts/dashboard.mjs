@@ -3,6 +3,7 @@
 //
 //   start [--dir <project-dir>] [--port <n>] [--demo] [--events <file>] [--runs <file>] [--lessons <file>]
 //         [--report <gate-report.json>]              the default port is 4747, or a free one when that is taken
+//         [--until-stdin-ends]                       stop when the program that started it closes, for apps that wrap it
 //   demo                                             the same, and it starts with an invented climb
 //   mark <kept|reverted> [--note "..."]              record the decision about a round, which no other script knows
 //
@@ -279,8 +280,9 @@ const text = { type: 'string' };
 const DECISIONS = { kept: 'passed', reverted: 'warn' };
 
 async function start(args) {
-  const options = { dir: text, port: text, demo: { type: 'boolean' }, events: text, runs: text, lessons: text, report: text };
-  const { demo: demoMode, port, ...files } = parseArgs({ args, options }).values;
+  const flag = { type: 'boolean' };
+  const options = { dir: text, port: text, demo: flag, 'until-stdin-ends': flag, events: text, runs: text, lessons: text, report: text };
+  const { demo: demoMode, port, 'until-stdin-ends': untilStdinEnds, ...files } = parseArgs({ args, options }).values;
   const number = wholeNumber(port, '--port', 0);
   if (number > MAX_PORT) throw new CliError(`--port must be ${MAX_PORT} or less`);
   const dashboard = await startDashboard({ ...files, demoMode, port: number });
@@ -289,7 +291,10 @@ async function start(args) {
   if (!demoMode && !isFolder(path.dirname(dashboard.files.events))) {
     console.error(`dashboard.mjs: nothing is recorded yet. Create ${path.dirname(dashboard.files.events)} first.`);
   }
-  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, () => dashboard.close().then(() => process.exit(0)));
+  const stop = () => dashboard.close().then(() => process.exit(0));
+  for (const signal of ['SIGINT', 'SIGTERM']) process.once(signal, stop);
+  // The system closes this pipe even when the other program crashes, so no server is left behind.
+  if (untilStdinEnds) process.stdin.once('end', stop).resume();
 }
 
 await runCli(import.meta.url, 'dashboard.mjs', {

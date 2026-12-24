@@ -298,6 +298,21 @@ test('dashboard: the command prints its address, and "demo" turns the demo on', 
   assert.ok(frames.length > 10);
 });
 
+test('dashboard: --until-stdin-ends stops the server when the program that started it goes away', { timeout: 30_000 }, async t => {
+  const { dir, cleanUp } = tempDir(t);
+  const child = spawn(NODE, [scriptFile('dashboard'), 'start', '--port', '0', '--dir', dir, '--until-stdin-ends'], { stdio: ['pipe', 'pipe', 'ignore'] });
+  const exited = once(child, 'exit');
+  cleanUp.push(() => { child.kill(); return exited; });
+  const [output] = await once(child.stdout, 'data');
+  const port = Number(/http:\/\/127\.0\.0\.1:(\d+)\//.exec(String(output))[1]);
+  // An open page keeps a connection, and that must not hold the server back.
+  const stream = await open(port, '/api/stream');
+  stream.on('error', () => {}).resume();
+  child.stdin.end();
+  assert.deepEqual(await exited, [0, null]);
+  await assert.rejects(get(port, '/api/state'), { code: 'ECONNREFUSED' });
+});
+
 test('dashboard: bad input is explained', t => {
   const { dir } = tempDir(t);
   for (const [args, message] of [

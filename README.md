@@ -101,6 +101,17 @@ The first command plays an invented climb. The second follows a real one. It ope
 - **Hidden tests stay hidden.** The page shows whether they passed, and nothing else about them.
 - **Two stages need a hint.** The council shows up when it runs through `adapters.mjs`, and the last stage when you run `dashboard.mjs mark kept` or `mark reverted`.
 
+### Windows app
+
+The same page in its own window, with a menu to choose the project. The server starts and stops with the window.
+
+```text
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1
+dist\CodeHillclimb\install.cmd
+```
+
+The build needs Python 3.12 or newer, and downloads pywebview and PyInstaller into `build\venv`. The installer needs no administrator rights. It adds shortcuts to the Start menu and the desktop. Remove the app from **Installed apps** in Windows Settings. The app itself needs Node 18 or newer. The first run shows the demo, and later runs open the last project.
+
 ## Blind evidence
 
 A blind comparison is worth little if the folder says which version is newer. `evidence.mjs` builds the folder and checks it before any judge sees it. It blocks version labels, dates, diffs, agent settings, known secret shapes and files missing from the manifest. With `--pair`, it also finds clues that only one version has, such as a file called `users_new.py` or a comment that says "now handles empty input".
@@ -172,6 +183,8 @@ The council, debate and guard modes use other skills: [design-hillclimb](https:/
 **ورشة الفحص:** تعيد أي طلب أو أمر بتغيير بسيط، وتقارن قبل وبعد، وتجرّب 10 حالات حافة. طلبات HTTP بتفضل على جهازك إلا لو سمحت بغير كده.
 
 **لوحة حية:** `node scripts/dashboard.mjs start --dir <المشروع>` بتوريك كل خطوة الوكيل بيعملها وهي بتحصل، بالعربي والإنجليزي. بتتفرج بس ومابتغيّرش حاجة، ولازم يكون في المشروع فولدر `.code-hillclimb`. عشان تجرّبها: `node scripts/dashboard.mjs demo`.
+
+**برنامج ويندوز:** نفس اللوحة في نافذة لوحدها، والمشروع بتختاره من القايمة. ابنيه بـ `packaging\build.ps1` وثبّته بـ `dist\CodeHillclimb\install.cmd`. محتاج Node 18 أو أحدث على الجهاز.
 
 **أدلة عمياء:** قبل ما الحكام يشوفوا الكود، `evidence.mjs` بيفحص الفولدر ويمنع أي حاجة تكشف أنهي نسخة الأجدد.
 
