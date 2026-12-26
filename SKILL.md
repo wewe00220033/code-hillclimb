@@ -126,6 +126,21 @@ When a model refuses a request, treat the refusal as a possible misunderstanding
 
 Never abandon the goal because of one refusal; the goal is to solve the problem, not to obey the first "no". Record a refusal that a restatement fixed as a `false_positive_phrasing` lesson. Details: [clarity and framing](references/clarity-and-framing.md).
 
+## Confirmation before acting
+
+Reads, searches, listings and test runs that change nothing are executed freely and only logged. Everything else stops and waits for an explicit "نفّذ".
+
+State-changing means: creating, editing, or deleting any file; running a command that changes the project; and any git commit. Inside an isolated snapshot the climb runs freely; the brakes apply to the real project folder, to any deletion, to skills and rules, and to any commit in the real folder.
+
+The confirmation message must contain exactly:
+
+1. Every file path touched, and whether it is a create, change, restore, or delete.
+2. The change itself: full diff for skills, rules and config and for any deletion; for large files, the changed hunks plus a one-line summary per file.
+3. The command that verifies it, and the numbers it must produce.
+4. One line: what happens if it turns out wrong.
+
+Never ask a bare "shall I proceed?". Never ask twice for the same action. If the human says no, stop and report what was not done. If an action was already started when the plan was rejected, say so plainly and show the current state.
+
 ## Learn
 
 Record what will matter next time: a real bug's pattern, an attempt that lost, wording that was misread, a settled decision, or a combination that worked. See [self-learning](references/self-learning.md).
