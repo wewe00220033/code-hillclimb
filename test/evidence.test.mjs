@@ -119,6 +119,22 @@ test('evidence check: warns about a change note that only one version has, and b
   assert.match(blocks(checkEvidence(kept, kept))[0].detail, /same code/);
 });
 
+test('evidence check: warns about a folder name that hints at a version, and a neutral name passes', t => {
+  const dir = tempDir(t);
+  const hinting = evidence(path.join(dir, 'ev_after'), { 'a.py': 'x = 1\n' });
+  const warned = checkEvidence(hinting);
+  assert.equal(warned.ready, true);
+  assert.deepEqual(warned.findings, [{
+    level: 'warn',
+    evidence: hinting,
+    where: '.',
+    detail: 'folder name may hint at which version is newer; prefer neutral names such as cand_a and cand_b',
+  }]);
+  const neutral = checkEvidence(evidence(path.join(dir, 'cand_a'), { 'a.py': 'x = 1\n' }));
+  assert.equal(neutral.ready, true);
+  assert.deepEqual(neutral.findings, []);
+});
+
 test('evidence: the command line sets the exit code', t => {
   const dir = tempDir(t);
   const project = save(path.join(dir, 'app'), { 'a.py': 'x\n', 'b.py': 'y\n' });

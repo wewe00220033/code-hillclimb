@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.7.0 - 2026-12-26
+
+### Added
+
+- `gate.mjs schema`: prints the allowed `verify.json` keys and a complete example.
+- `gate.mjs prove-fix <config.json> <lock.json> --base <commit>`: runs the locked tests on the base commit in a throwaway copy and on `HEAD`; `proven` means they fail on base and pass now. Git is only read.
+- `subagents.mjs pointer <brief-file>`: prints a single-line prompt and `opencode run` command that point an agent at a brief on disk, because `opencode.CMD` on Windows cuts positional arguments at the first newline.
+- `evidence.mjs check` warns when the evidence folder name itself hints at a version (for example `ev_after`), and suggests neutral names such as `cand_a` and `cand_b`.
+- Tests for `subagents.mjs pointer` (single-line prompt and command, bad input) and the evidence folder-name warning.
+
+### Changed
+
+- Refusal handling in `SKILL.md` and `references/clarity-and-framing.md`: a refusal is treated as a possible misunderstanding. Restate the intent and scope, ask the model what it understood, split the request if needed, and record a fixed refusal as a `false_positive_phrasing` lesson.
+- `assets/brief-template.md` and `assets/compare-template.md`: the Evidence section now states that files listed in `manifest.json` live under the `files/` subfolder (`files/<path>`), to prevent `File not found` mistakes.
+- Docs: Windows 11 and PowerShell 5.1 notes (single-line brief pointer, `git archive` + `tar`, `git diff --output`, `newline="\n"` for Python edits, `taskkill /T /F`), `gate.mjs schema` / `prove-fix`, `subagents.mjs pointer`, and `ast-grep` / `hurl` adapter examples in `references/workbench-and-burp-map.md` and `SKILL.md`.
+- `references/stronger-proof.md`: new subsection on incremental and AST-guided mutation, with a Windows Python 3.12 probe on `context_budget.py`.
+
 ## 2.6.0 - 2026-12-24
 
 ### Added

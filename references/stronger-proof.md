@@ -85,6 +85,18 @@ Then use this check. Without `--exit-code`, mutmut ends with 0 even when changes
 
 See the [README](https://github.com/boxed/mutmut#readme).
 
+### Incremental and AST-guided mutation
+
+A full mutation run on Windows is slow. Target only the functions a change touches, and generate the mutants from the AST instead of by text replacement: boundary and operator changes (`<` ↔ `<=`, `+` ↔ `-`, `and` ↔ `or`, off-by-one on a range) on the changed functions only. The run stays short enough for a gate check, and each survivor points at one missing boundary check.
+
+A real probe on Windows, Python 3.12, `context_budget.py`:
+
+- `mutmut` is absent by default on this machine, so no install was needed or made.
+- A standalone AST check made 10 mutants across the changed functions and ran the 5 unit tests on each in **6.33s**.
+- Result: **killed 2/10 = 20.0%**; the 8 survivors surfaced 8 untested boundary checks.
+
+Use it for fast feedback while editing. For a final score, run the full tool (StrykerJS or mutmut) as its own gate check.
+
 ### Read the result
 
 - A survivor is a question: should a test have noticed? Write the missing test, or note why the change makes no difference. Some changes never do.

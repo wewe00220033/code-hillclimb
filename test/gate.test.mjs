@@ -402,3 +402,44 @@ test('init: never replaces a file, and says when it is only guessing', t => {
   assert.match(initIn(t, { 'package.json': '{"scripts":{"test":"vitest run"}}', 'a.test.js': '' }).stderr, /"vitest run"/);
   assert.match(initIn(t, { 'pyproject.toml': '' }).stderr, /no Python tests were found/);
 });
+
+test('schema: prints the config schema as JSON', () => {
+  const { code, json, stderr } = run('schema');
+  assert.equal(code, 0, stderr);
+  assert.ok(Array.isArray(json.allowedKeys));
+  assert.ok(Array.isArray(json.checkKeys));
+  assert.ok(json.checks && typeof json.checks === 'object');
+  assert.deepEqual(json.example.lock, ['test']);
+  assert.deepEqual(json.example.checks[0].command, ['node', '--test']);
+});
+
+test('prove-fix: proven when base fails the locked regression test and HEAD passes', t => {
+  const { root, config, lock, git } = committed(t);
+  write(root, { 'src/add.cjs': 'module.exports = (a, b) => a - b;\n' });
+  git('commit', '-qam', 'bug');
+  write(root, { 'src/add.cjs': 'module.exports = (a, b) => a + b;\n' });
+  git('commit', '-qam', 'fix');
+  const { code, json, stderr } = run('prove-fix', config, lock);
+  assert.equal(code, 0, stderr);
+  assert.equal(json.status, 'proven');
+  assert.equal(json.base, 'HEAD~1');
+  assert.equal(json.baseStatus, 'failed');
+  assert.equal(json.headStatus, 'passed');
+});
+
+test('prove-fix: unproven when locked checks already pass on base HEAD', t => {
+  const { config, lock } = committed(t);
+  const { code, json, stderr } = run('prove-fix', config, lock, '--base', 'HEAD');
+  assert.equal(code, 1, stderr);
+  assert.equal(json.status, 'unproven');
+  assert.equal(json.baseStatus, 'passed');
+});
+
+test('prove-fix: head_failed when current HEAD fails its checks', t => {
+  const { root, config, lock } = committed(t);
+  write(root, { 'src/add.cjs': 'module.exports = (a, b) => a - b;\n' });
+  const { code, json } = run('prove-fix', config, lock);
+  assert.equal(code, 1);
+  assert.equal(json.status, 'head_failed');
+  assert.equal(json.headStatus, 'failed');
+});

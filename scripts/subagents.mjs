@@ -4,6 +4,7 @@
 //   roles                                            every role, its checks and the tools that help it
 //   plan --changed <files...> [--risk low|medium|high] [--budget minimal|standard|deep]
 //   build-briefs <out-dir> --project-desc "..." --roles a,b [--scope "..."] [--lessons <lessons.jsonl>]
+//   pointer <brief-file>                             one-line prompt that points an agent at a brief on disk
 //   merge <verdicts-dir> [--project <dir>] [--expect role,role]
 //                                                    one JSON reply per file. --project also checks every quote,
 //                                                    --expect names the replies that must be there.
@@ -200,6 +201,20 @@ export function buildBriefs(outDir, { projectDesc, scope = 'the whole project fo
   return { briefs, next: 'Give each brief to its own read-only agent. Save each JSON reply as <role>.json in one folder, then run merge.' };
 }
 
+/**
+ * A single-line prompt that points an agent at a brief file on disk. opencode.CMD cuts positional
+ * arguments at the first newline, so the brief is never passed inline; the pointer has no line breaks.
+ */
+export function briefPointer(briefFile) {
+  if (!isText(briefFile)) throw new CliError('brief file must be a non-empty path');
+  if (/[\r\n]/.test(briefFile)) throw new CliError('brief file path must be a single line');
+  const file = path.resolve(briefFile);
+  if (!(fs.existsSync(file) && fs.statSync(file).isFile())) throw new CliError(`brief file not found: ${briefFile}`);
+  if (/[\r\n]/.test(file)) throw new CliError('brief file path must be a single line');
+  const prompt = `Read and follow every instruction in "${file}".`;
+  return { file, prompt, command: ['opencode', 'run', prompt] };
+}
+
 // ---------- merge ----------
 
 const squeeze = text => text.replace(/\s+/g, ' ').trim();
@@ -319,6 +334,7 @@ const text = { type: 'string' };
 const SUMMARIES = {
   plan: ({ roles, skipped }) => ({ status: 'passed', command: 'plan', roles, skipped }),
   briefs: ({ briefs }) => ({ status: 'passed', command: 'build-briefs', roles: briefs.map(({ role }) => role) }),
+  pointer: ({ file }) => ({ status: 'passed', command: 'pointer', file }),
   merge({ complete, agents, findings }) {
     const status = findings.length ? 'warn' : 'passed';
     const reportedBy = agent => findings.filter(finding => finding.agents.includes(agent)).length;
@@ -347,6 +363,11 @@ await runCli(import.meta.url, 'subagents.mjs', {
     const [outDir] = requirePositionals(positionals, ['out-dir']);
     const request = { projectDesc: values['project-desc'], scope: values.scope, roles: splitList(values.roles), lessonsFile: values.lessons };
     printJson(await watched('subagents', { describe: SUMMARIES.briefs }, () => buildBriefs(outDir, request)));
+  },
+  async pointer(args) {
+    const { positionals } = parseArgs({ args, allowPositionals: true });
+    const [briefFile] = requirePositionals(positionals, ['brief-file']);
+    printJson(await watched('subagents', { describe: SUMMARIES.pointer }, () => briefPointer(briefFile)));
   },
   async merge(args) {
     const { values, positionals } = parseArgs({ args, options: { project: text, expect: text }, allowPositionals: true });

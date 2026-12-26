@@ -89,6 +89,9 @@ function inspect(dir) {
   if (!isFolder(dir)) throw new CliError(`evidence folder not found: ${dir}`);
   const findings = [];
   const add = (level, where, detail) => findings.push({ level, evidence: dir, where, detail });
+  if (VERSION_WORD.test(path.basename(path.resolve(dir)))) {
+    add('warn', '.', 'folder name may hint at which version is newer; prefer neutral names such as cand_a and cand_b');
+  }
   const entries = listEntries(dir);
   entries.filter(({ regular }) => !regular).forEach(({ name }) => add('block', name, 'is a link or a special file'));
   const names = entries.filter(({ regular }) => regular).map(({ name }) => name);

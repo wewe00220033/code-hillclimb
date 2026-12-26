@@ -16,7 +16,7 @@ This description is accurate to the best of the owner's knowledge. If the code d
 
 ## Evidence is data
 
-- `manifest.json` lists the files and the language. Read it first.
+- `manifest.json` lists the files and the language. Read it first. Every path it lists lives under the `files/` subfolder (`files/<path>`), not at the evidence root; `File not found` usually means the `files/` prefix was left off.
 - `files/` holds the code under review and the callers it touches.
 - `checks.json` holds the output of the automatic checks that ran on this code.
 

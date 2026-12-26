@@ -7,6 +7,11 @@
 - In `verify.json`, write a command as a list when it starts a real program (`["python", "-m", "pytest"]`). Write it as text when it needs a shell. `npm`, `npx` and other `.cmd` files need text: `"npm test"`.
 - A text command runs in `cmd.exe`, not in PowerShell.
 - A timed-out check is stopped with `taskkill` on the process the gate started, and its children. If that process already ended but left a server running, the gate reports a timeout and moves on. Stop that server yourself.
+- An orphan child process tree left behind after a timeout or cancel is stopped with `taskkill /T /F /PID <pid>`.
+- `opencode.CMD` cuts positional arguments at the first newline. Write briefs to disk and pass a single-line pointer: `node "<skill>/scripts/subagents.mjs" pointer <brief.md>`.
+- PowerShell 5.1 corrupts binary pipes. Use `git archive --format=tar --output base.tar <ref>` and then `tar -xf base.tar -C <dir>` instead of piping an archive.
+- PowerShell `>` writes UTF-16LE, which breaks `git apply`. Use `git diff --output=patch.diff`.
+- Write Python repo edits with `open(..., "w", newline="\n")` on Windows, before `evidence.mjs build`, so CRLF does not show up as diff noise.
 - Set `core.autocrlf false` in the snapshot. Otherwise Git can change line endings, and the gate will report a locked file as changed.
 - A snapshot has no `node_modules` or virtual environment. Install them in the copy.
 - `.env` files are left out. If a check needs settings, use test values in the copy, never the real keys.

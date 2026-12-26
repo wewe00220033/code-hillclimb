@@ -9,8 +9,10 @@
 //   holdout  <config.json> <lock.json> <project> [--report private.json]
 //                                                          run tests the builder never sees, and print only the result
 //   snapshot <src-dir> <dst-dir>                           copy a project to a new, isolated folder
+//   schema                                                 print the verify.json schema and a complete example
+//   prove-fix <config.json> <lock.json> [--base <commit>]  prove locked tests fail on base (default HEAD~1) and pass on HEAD
 //
-// Only --expect uses Git, and only to read. Exit codes: 0 passed, 1 a check failed, 2 bad input, 3 a locked file changed.
+// Git is only read (--expect and prove-fix); nothing is checked out or reset. Exit codes: 0 passed, 1 failed, 2 bad input, 3 tampered.
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -355,6 +357,112 @@ export async function holdout(configPath, lockPath, projectDir) {
   }
 }
 
+// ---------- prove-fix ----------
+
+/** Describes the config rules that loadConfig enforces, for tools that build or check a config. */
+function configSchema() {
+  return {
+    allowedKeys: [...CONFIG_KEYS],
+    checkKeys: [...CHECK_KEYS],
+    fields: {
+      root: { type: 'string', required: false, default: '.', description: 'project root, relative to the config file' },
+      lock: { type: 'array', items: 'string', minItems: 1, required: true, description: 'files or folders (inside root) to hash and protect' },
+      checks: { type: 'array', minItems: 1, required: true, uniqueNames: true },
+    },
+    checks: {
+      fields: {
+        name: { type: 'string', required: true, unique: true },
+        command: { type: ['string', 'array'], items: 'string', minItems: 1, required: true },
+        timeoutMs: { type: 'integer', minimum: 1, required: false },
+        cwd: { type: 'string', required: false, description: 'working folder, relative to root' },
+        failuresPattern: { type: 'string', format: 'regex', captureGroup: 1, required: false },
+      },
+    },
+    example: {
+      root: '.',
+      lock: ['test'],
+      checks: [{ name: 'tests', command: ['node', '--test'], timeoutMs: 300000, cwd: '.', failuresPattern: '(\\d+) failed' }],
+    },
+  };
+}
+
+/** Runs a read-only git or tar command, or throws a CliError with what it said. */
+async function runArchiveTool(command, cwd) {
+  const { exitCode, error, stderr } = await runProcess(command, { cwd });
+  if (exitCode !== 0 || error) throw new CliError(`${command[0]} failed: ${error ?? (stderr.trim() || `exit ${exitCode}`)}`);
+}
+
+async function gitRootOf(root) {
+  const { exitCode, error, stdout, stderr } = await runProcess(['git', 'rev-parse', '--show-toplevel'], { cwd: root });
+  if (exitCode !== 0 || error) throw new CliError(`prove-fix needs a Git repository: ${error ?? (stderr.trim() || `exit ${exitCode}`)}`);
+  return path.resolve(root, stdout.trim());
+}
+
+/** Unpacks <commit> into a throwaway folder without touching the user's working tree. */
+async function extractCommit(root, commit, temporary) {
+  const repoRoot = await gitRootOf(root);
+  const extractDir = path.join(temporary, 'repo');
+  const tarFile = path.join(temporary, 'base.tar');
+  fs.mkdirSync(extractDir, { recursive: true });
+  await runArchiveTool(['git', 'archive', '--format=tar', '--output', tarFile, commit], root);
+  await runArchiveTool(['tar', '-xf', tarFile, '-C', extractDir], root);
+  return path.resolve(extractDir, path.relative(fs.realpathSync.native(repoRoot), fs.realpathSync.native(root)));
+}
+
+/**
+ * Runs the same config and locked files on <commit>, to show the tests fail without the fix.
+ * The current config and lock are only read, and the temporary copy is always removed.
+ */
+export async function proveFix(configPath, lockPath, base = 'HEAD~1') {
+  const head = await verify(configPath, lockPath);
+  if (head.status !== 'passed') {
+    const status = head.status === 'tampered' ? 'tampered' : 'head_failed';
+    return { report: { status, base, headStatus: head.status, headFailures: head.failures ?? 0 }, code: EXIT[head.status] };
+  }
+  const { file, root } = loadConfig(configPath);
+  const lock = loadLock(lockPath);
+  const temporary = fs.mkdtempSync(path.join(os.tmpdir(), 'gate-prove-fix-'));
+  const cleanUp = () => removeCopy(temporary);
+  process.once('exit', cleanUp);
+  try {
+    const baseRoot = await extractCommit(root, base, temporary);
+    // Put the config where its own relative "root" lands on baseRoot, byte for byte so the lock hash still fits.
+    const baseConfig = path.resolve(baseRoot, path.relative(root, path.dirname(file)), path.basename(file));
+    if (!isInside(temporary, baseConfig)) throw new CliError(`config folder is too far outside the project root: ${file}`);
+    // Drop old copies of locked entries first, so stale tests from base cannot count as extra locked files.
+    for (const entry of lock.entries) {
+      const target = path.resolve(baseRoot, entry);
+      relativeTo(baseRoot, target);
+      fs.rmSync(target, { recursive: true, force: true });
+    }
+    fs.mkdirSync(path.dirname(baseConfig), { recursive: true });
+    fs.copyFileSync(file, baseConfig);
+    addHiddenFiles(root, baseRoot, Object.keys(lock.files));
+    const result = await verify(baseConfig, lockPath);
+    const headFields = { headStatus: 'passed', headFailures: 0 };
+    if (result.status === 'failed') {
+      return { report: { status: 'proven', base, baseStatus: 'failed', baseFailures: result.failures, ...headFields }, code: 0 };
+    }
+    if (result.status === 'passed') {
+      return {
+        report: {
+          status: 'unproven',
+          reason: 'locked checks already passed on base commit',
+          base,
+          baseStatus: 'passed',
+          baseFailures: 0,
+          ...headFields,
+        },
+        code: 1,
+      };
+    }
+    return { report: { status: 'tampered', base, baseStatus: result.status, ...headFields }, code: 3 };
+  } finally {
+    process.off('exit', cleanUp);
+    cleanUp();
+  }
+}
+
 // ---------- commands ----------
 
 const text = { type: 'string' };
@@ -420,5 +528,19 @@ await runCli(import.meta.url, 'gate.mjs', {
     const [source, target] = requirePositionals(positionals, ['src-dir', 'dst-dir']);
     const describe = ({ copied, excluded }) => ({ status: 'passed', copied, excluded: excluded.length });
     printJson(await watched('snapshot', { projectDir: source, describe }, () => snapshot(source, target)));
+  },
+  async schema(args) {
+    parseArgs({ args, allowPositionals: false });
+    printJson(configSchema());
+  },
+  async 'prove-fix'(args) {
+    const { values, positionals } = parseArgs({ args, allowPositionals: true, options: { base: text } });
+    const [config, lock] = requirePositionals(positionals, ['config.json', 'lock.json']);
+    const base = values.base ?? 'HEAD~1';
+    if (!isText(base)) throw new CliError('--base needs a Git commit');
+    const describe = ({ report }) => ({ status: report.status === 'proven' ? 'passed' : 'failed', base: report.base, proveStatus: report.status });
+    const { report, code } = await watched('prove-fix', { projectDir: projectOf(config), describe }, () => proveFix(config, lock, base));
+    printJson(report);
+    return code;
   },
 });

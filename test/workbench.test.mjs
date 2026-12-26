@@ -14,7 +14,7 @@ import { resolveProgram } from '../scripts/lib/tools.mjs';
 import { logRun, readRuns, summarise } from '../scripts/logger.mjs';
 import { runMatrix } from '../scripts/matrix.mjs';
 import { loadSpec, replay } from '../scripts/repeater.mjs';
-import { buildBriefs, mergeVerdicts, plan } from '../scripts/subagents.mjs';
+import { briefPointer, buildBriefs, mergeVerdicts, plan } from '../scripts/subagents.mjs';
 
 const NODE = process.execPath;
 const FAKE_TOKEN = `ghp_${'a'.repeat(30)}`;
@@ -528,6 +528,35 @@ test('subagents merge: a refused or unreadable reply is a gap, not a pass', t =>
   assert.equal(code, 1);
   assert.deepEqual(JSON.parse(stdout).agents.map(agent => agent.status), ['complete', 'refused', 'unreadable']);
   assert.equal(cli('subagents', 'merge', path.join(dir, 'none')).code, 2);
+});
+
+test('subagents pointer: a multi-line brief becomes a single-line prompt and command', t => {
+  const dir = tempDir(t);
+  const brief = save(dir, 'wiring-auditor.md', '# wiring-auditor\n\n## Scope\n\nRead files only.\n');
+  const pointer = briefPointer(brief);
+  assert.equal(pointer.file, path.resolve(brief));
+  assert.equal(pointer.prompt, `Read and follow every instruction in "${path.resolve(brief)}".`);
+  assert.doesNotMatch(pointer.prompt, /[\r\n]/);
+  assert.deepEqual(pointer.command, ['opencode', 'run', pointer.prompt]);
+  assert.ok(pointer.command.every(part => !/[\r\n]/.test(part)));
+  const { code, stdout, stderr } = cli('subagents', 'pointer', brief);
+  assert.equal(code, 0, stderr);
+  const printed = JSON.parse(stdout);
+  assert.doesNotMatch(printed.prompt, /[\r\n]/);
+  assert.ok(printed.command.every(part => !/[\r\n]/.test(part)));
+  assert.equal(printed.prompt, pointer.prompt);
+  assert.throws(() => briefPointer(''), /non-empty/);
+  assert.throws(() => briefPointer(path.join(dir, 'line\nbreak.md')), /single line/);
+  assert.throws(() => briefPointer(path.join(dir, 'line\rbreak.md')), /single line/);
+});
+
+test('subagents pointer: a missing file or a directory is bad input, and the header lists the command', t => {
+  const dir = tempDir(t);
+  assert.equal(cli('subagents', 'pointer', path.join(dir, 'none.md')).code, 2);
+  assert.equal(cli('subagents', 'pointer', dir).code, 2);
+  const help = cli('subagents', '--help');
+  assert.equal(help.code, 0, help.stderr);
+  assert.match(help.stdout, /pointer <brief-file>/);
 });
 
 // ---------- workbench ----------

@@ -33,6 +33,28 @@ node "<skill>/scripts/matrix.mjs" run create-user-matrix.json --save-log .code-h
 node "<skill>/scripts/logger.mjs" summary
 ```
 
+## Gate helpers
+
+```text
+node "<skill>/scripts/gate.mjs" schema
+node "<skill>/scripts/gate.mjs" prove-fix verify.json lock.json --base <commit>
+node "<skill>/scripts/subagents.mjs" pointer <brief-file>
+```
+
+- `gate.mjs schema` prints the allowed `verify.json` keys and a complete example, so a config can be checked before locking.
+- `gate.mjs prove-fix <config.json> <lock.json> --base <commit>` runs the locked tests on `<commit>` in a throwaway copy and on `HEAD`: `proven` means they fail on base and pass now.
+- `subagents.mjs pointer <brief-file>` prints one single-line prompt and the `opencode run` command that points an agent at a brief saved on disk (needed on Windows, where `opencode.CMD` cuts arguments at the first newline).
+
+## Adapter examples
+
+```text
+node "<skill>/scripts/adapters.mjs" run ast-grep -- run --pattern "load_config($A)" --lang python src
+node "<skill>/scripts/adapters.mjs" run hurl -- --test api.hurl
+```
+
+- `ast-grep` searches by code structure, so a call is found however it is formatted. Editing options are refused; a rewrite is shown as a diff only.
+- `hurl` replays HTTP requests and their checks from a plain-text `.hurl` file. Requests must name this machine or a host given with `--allow-host`.
+
 ## Things to know
 
 - **PowerShell 5.1 drops double quotes inside arguments.** `--body '{"a":1}'` arrives as `{a:1}` and is sent as text. Use `--set body.a=1`, or put the body in the spec.

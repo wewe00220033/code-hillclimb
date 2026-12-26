@@ -38,8 +38,12 @@ Run `gate.mjs init <project> --out <project>/.code-hillclimb/verify.json`, or co
 ```text
 node "<skill>/scripts/gate.mjs" lock   <verify.json> <lock.json>
 node "<skill>/scripts/gate.mjs" verify <verify.json> <lock.json> --report <report.json>
+node "<skill>/scripts/gate.mjs" schema
+node "<skill>/scripts/gate.mjs" prove-fix <config.json> <lock.json> --base <commit>
 ```
 
+- `schema` prints the allowed `verify.json` keys and a complete example.
+- `prove-fix` runs the locked tests on `<commit>` (default `HEAD~1`) in a throwaway copy and on `HEAD`. `proven` means they fail on base and pass now, so the test really guards the fix. Git is only read: nothing is checked out or reset.
 - Before you trust a check, break the code on purpose and see it fail.
 - Include one real run of each entry point. A passing import or compile check does not prove a caller still works.
 - Exit 3 means a locked file changed. Restore it. Relock only when the user agrees the check itself was wrong.
@@ -67,8 +71,8 @@ Small tools for finding out what is wrong before you lock it down. Only the coun
 - `comparer.mjs compare <before> <after>`: what changed, with hints about regressions.
 - `matrix.mjs run <spec.json>`: ten ordinary edge cases against one command or local endpoint.
 - `logger.mjs summary`: what ran, what failed and what was slow.
-- `adapters.mjs list`: run `rg`, `ast-grep`, `jq`, `gitleaks`, `mitmdump`, `hurl`, `code-review-graph`, `pytest`, `node --test`, the council and the debate without a shell.
-- `subagents.mjs plan`, `build-briefs`, `merge`: split a review into read-only roles and check their quotes.
+- `adapters.mjs list`: run `rg`, `ast-grep`, `jq`, `gitleaks`, `mitmdump`, `hurl`, `code-review-graph`, `pytest`, `node --test`, the council and the debate without a shell. For example `adapters.mjs run ast-grep -- run --pattern "load_config($A)" --lang python src` and `adapters.mjs run hurl -- --test api.hurl`.
+- `subagents.mjs plan`, `build-briefs`, `pointer <brief-file>`, `merge`: split a review into read-only roles and check their quotes. `pointer` prints a one-line prompt that points an agent at a brief on disk, because `opencode.CMD` on Windows cuts arguments at the first newline.
 - `evidence.mjs build`, `check`: make the folder that blind judges see, and block clues about which version is newer.
 - `orchestrate.mjs workbench`: everything that is ready on this machine.
 - `dashboard.mjs start --dir <project>`: a live page where the user watches the climb. It only reads. Offer it, and create `.code-hillclimb/` first, because nothing is recorded without that folder. For a climb in a copy, set `CODE_HILLCLIMB_EVENTS` to the project's `.code-hillclimb/events.jsonl` in the shell that runs the scripts. Record each decision with `dashboard.mjs mark kept` or `mark reverted`, and run the council through `adapters.mjs`, or those two stages stay empty.
@@ -114,7 +118,13 @@ Commands for `council.mjs`: [modes and routing](references/modes-and-routing.md#
 
 ## Refusals
 
-If a model refuses, record that judge as `incomplete/refused` and leave the decision pending. Check that the brief is clear and true. Then let the user choose: fix an unclear brief, pick another judge, or stop. Never hide what the project does and never reword a request to get past a refusal. See [clarity and framing](references/clarity-and-framing.md).
+When a model refuses a request, treat the refusal as a possible misunderstanding, not as a verdict on the request. Do not simply rephrase to dodge the refusal. Instead:
+
+1. Restate the request's actual intent and scope explicitly (what the project is, what is legitimate, what exactly is being asked), so the model cannot misread it.
+2. Ask the refusing model what it understood and why it refused.
+3. If the refusal persists, split the request into the smallest concrete step that still achieves the goal, and have the orchestrator arbitrate between the models' readings before retrying.
+
+Never abandon the goal because of one refusal; the goal is to solve the problem, not to obey the first "no". Record a refusal that a restatement fixed as a `false_positive_phrasing` lesson. Details: [clarity and framing](references/clarity-and-framing.md).
 
 ## Learn
 
