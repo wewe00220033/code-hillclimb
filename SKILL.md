@@ -141,6 +141,16 @@ The confirmation message must contain exactly:
 
 Never ask a bare "shall I proceed?". Never ask twice for the same action. If the human says no, stop and report what was not done. If an action was already started when the plan was rejected, say so plainly and show the current state.
 
+## Supervised mode
+
+Agents propose; the orchestrator decides; the human approves.
+
+No agent writes to the project on its own. Each agent returns a proposal: the files it would touch, the change as a diff, and the command that verifies it. The orchestrator collects the proposals, drops the ones that conflict, and sends one merged plan to the human for a single "نفّذ".
+
+One session at a time per folder. Before starting, a session checks whether another session is active on that folder by reading .code-hillclimb/session.lock; if another session holds it, it waits or works on a snapshot instead. Never write over another session's work.
+
+A proposal that another agent already covered is dropped, not re-applied. If two proposals disagree, the orchestrator shows both and asks, instead of picking silently.
+
 ## Learn
 
 Record what will matter next time: a real bug's pattern, an attempt that lost, wording that was misread, a settled decision, or a combination that worked. See [self-learning](references/self-learning.md).
