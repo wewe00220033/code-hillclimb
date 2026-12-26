@@ -424,6 +424,59 @@ test('adapters: hurl files may only call this machine or an allowed host', t => 
   assert.match(attempt('GET http://example.com/\n', '--allow-host', 'example.com').stderr, /hurl was not found/);
 });
 
+test('adapters: block ast-grep fix/combined flags, hurl/jq local file access, and non-model council runs', t => {
+  const dir = tempDir(t);
+  const blockedArgs = [
+    [['ast-grep', '--', 'scan', '--fix'], /edit files are refused/],
+    [['ast-grep', '--', 'scan', '--fix=all'], /edit files are refused/],
+    [['ast-grep', '--', 'run', '-vi', '-p', 'a', 'src'], /edit files are refused/],
+    [['jq', '--', '--slurpfile', 's', '.env', '.', 'report.json'], /--slurpfile, --argfile and --rawfile/],
+    [['jq', '--', '--argfile', 's', '.env', '.', 'report.json'], /--slurpfile, --argfile and --rawfile/],
+    [['jq', '--', '--rawfile', 's', '.env', '.', 'report.json'], /--slurpfile, --argfile and --rawfile/],
+  ];
+  for (const [args, message] of blockedArgs) {
+    const { code, stderr } = cli('adapters', 'run', ...args);
+    assert.equal(code, 2, args.join(' '));
+    assert.match(stderr, message);
+  }
+
+  let hurlIndex = 0;
+  const tryHurl = content => {
+    hurlIndex += 1;
+    return cliWith({ PATH: '' }, 'adapters', 'run', 'hurl', '--', '--test', save(dir, `case-${hurlIndex}.hurl`, content));
+  };
+  const blockedHurl = [
+    'GET http://localhost/\n[Options]\noutput: leaked.txt\n',
+    'GET http://localhost/\n[Options]\nunix-socket: /var/run/docker.sock\n',
+    'GET http://localhost/\n[Options]\nnetrc: true\n',
+    'GET http://localhost/\n[Options]\nnetrc-file: ~/.netrc\n',
+    'GET http://localhost/\n[Options]\nnetrc-optional: true\n',
+    'POST http://localhost/upload\nfile,.env;\n',
+  ];
+  for (const content of blockedHurl) {
+    const out = tryHurl(content);
+    assert.equal(out.code, 2, content);
+    assert.match(out.stderr, /refused here/);
+  }
+  const sqlBody = 'POST http://localhost:3000/query\nSELECT * FROM items\nHTTP 200\n';
+  assert.match(tryHurl(sqlBody).stderr, /hurl was not found/);
+
+  const skills = path.join(dir, 'skills');
+  save(skills, 'design-hillclimb/scripts/council.mjs', "console.log(process.argv.slice(2).join(' '));\n");
+  const eventsFile = path.join(dir, 'events.jsonl');
+  const env = { DELEGATE_SKILLS_DIR: skills, CODE_HILLCLIMB_EVENTS: eventsFile };
+
+  const positional = cliWith(env, 'adapters', 'run', 'council', '--', 'judges', 'score');
+  assert.equal(positional.code, 0, positional.stderr);
+  assert.equal(JSON.parse(positional.stdout).stdout.trim(), 'judges score');
+  assert.equal(fs.existsSync(eventsFile), false);
+
+  const manual = cliWith(env, 'adapters', 'run', 'council', '--', 'score', '--manual');
+  assert.equal(manual.code, 0, manual.stderr);
+  assert.equal(JSON.parse(manual.stdout).stdout.trim(), 'score --manual');
+  assert.equal(fs.existsSync(eventsFile), false);
+});
+
 test('tools: a simple .cmd shim is replaced by its program, anything else is refused', { skip: process.platform !== 'win32' && 'Windows only' }, t => {
   const dir = tempDir(t);
   const simple = save(dir, 'simple.cmd', `@echo off\r\n"${NODE}" --no-warnings %*\r\n`);

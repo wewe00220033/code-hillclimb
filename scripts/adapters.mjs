@@ -20,9 +20,11 @@ const MAX_OUTPUT = 200_000;
 const MODEL_TIMEOUT_MS = 30 * 60_000;
 const GRAPH_COMMANDS = ['build', 'detect-changes', '--version', '--help'];
 const COUNCIL_MODEL_COMMANDS = ['score', 'compare'];
-// A request line in a Hurl file is "GET http://...". "HTTP 200" starts the expected response instead.
-const HURL_REQUEST = /^[ \t]*(?!HTTP(?:\/\S+)?[ \t]+(?:\d{3}|\*))[A-Z]+[ \t]+(\S+)/gm;
+// A request line in a Hurl file is "GET http://...". Body lines such as "SELECT * FROM items" are not requests.
+const HURL_REQUEST = /^[ \t]*(?:GET|POST|PUT|PATCH|DELETE|HEAD|OPTIONS|TRACE|CONNECT)[ \t]+(\S+)/gm;
 const HURL_DETOUR = /^[ \t]*(?:location(?:-trusted)?[ \t]*:[ \t]*(?:true|\{\{)|(?:proxy|connect-to|resolve)[ \t]*:)/m;
+const HURL_UNSAFE_OPTION = /^[ \t]*(?:output|unix-socket|netrc(?:-file|-optional)?)[ \t]*:/im;
+const HURL_FILE_BODY = /(?:^|[:\s])file,[ \t]*[^;\r\n]+;/im;
 
 // ---------- argument rules ----------
 
@@ -33,8 +35,15 @@ function rgArgs(args) {
 
 /** A rewrite is shown as a diff. Applying it, creating files or starting a language server is left to the user. */
 function astGrepArgs(args) {
-  if (['new', 'lsp'].includes(args[0]) || args.some(arg => /^(-[iU]{1,2}|--interactive|--update-all)(=|$)/.test(arg))) {
+  if (['new', 'lsp'].includes(args[0]) || args.some(arg => /^(?:-[A-Za-z]*[iU]|--(?:interactive|update-all|fix)(?:=|$))/.test(arg))) {
     throw new CliError('ast-grep only searches and shows diffs here, so options that edit files are refused');
+  }
+  return args;
+}
+
+function jqArgs(args) {
+  if (args.some(arg => /^--(slurpfile|argfile|rawfile)(=|$)/.test(arg))) {
+    throw new CliError('jq --slurpfile, --argfile and --rawfile read extra local files, so they are refused here');
   }
   return args;
 }
@@ -45,6 +54,10 @@ function requireLocalRequests(file, allowHosts) {
   const addresses = [...content.matchAll(HURL_REQUEST)].map(match => match[1]);
   if (!addresses.length) throw new CliError(`no request found in ${file}`);
   if (HURL_DETOUR.test(content)) throw new CliError('Hurl options that follow redirects or change the route are refused here');
+  if (HURL_UNSAFE_OPTION.test(content)) {
+    throw new CliError('Hurl options that write files, use unix sockets or read netrc credentials are refused here');
+  }
+  if (HURL_FILE_BODY.test(content)) throw new CliError('Hurl file,...; bodies read local files and are refused here');
   for (const address of addresses) {
     const [authority] = address.replace(/^https?:\/\//i, '').split(/[/?#]/);
     if (/[{\\]/.test(authority)) throw new CliError(`write the host and port in plain text, not as a variable: ${address}`);
@@ -87,9 +100,10 @@ function requireModelConsent(allowModelCalls) {
   if (!allowModelCalls) throw new CliError('this sends code to outside models. Add --allow-model-calls after the user agrees.');
 }
 
+const councilCallsModels = args => COUNCIL_MODEL_COMMANDS.includes(args[0]) && !args.includes('--manual');
+
 function councilArgs(args, { allowModelCalls }) {
-  const callsModels = args.some(arg => COUNCIL_MODEL_COMMANDS.includes(arg)) && !args.includes('--manual');
-  if (callsModels) requireModelConsent(allowModelCalls);
+  if (councilCallsModels(args)) requireModelConsent(allowModelCalls);
   return args;
 }
 
@@ -126,6 +140,7 @@ const ADAPTERS = {
   jq: {
     purpose: 'Read and filter saved JSON.',
     find: () => program(findOnPath('jq')),
+    prepare: jqArgs,
     rules: 'Give it a file. There is no standard input.',
     example: 'run jq -- .checks report.json',
   },
@@ -230,7 +245,7 @@ export async function runAdapter(name, args, { allowModelCalls = false, allowHos
 const exitCodeOf = ({ timedOut, error, exitCode }) => (timedOut || error ? 1 : exitCode ?? 1);
 
 /** Whether models are asked for an opinion, which the event log keeps. A list of judges is not a review. */
-const isReview = (name, args) => name === 'debate' || (name === 'council' && args.some(arg => COUNCIL_MODEL_COMMANDS.includes(arg)));
+const isReview = (name, args) => name === 'debate' || (name === 'council' && councilCallsModels(args));
 
 await runCli(import.meta.url, 'adapters.mjs', {
   list() {
