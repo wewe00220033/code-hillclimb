@@ -37,7 +37,10 @@ const FAILURE_DETAIL = /AssertionError|Traceback|(?:Error|Exception): /;
 const SHELL_FOLDERS = ['PWD', 'OLDPWD', 'INIT_CWD'];
 
 const GENERATED = new Set(['.git', 'node_modules', '__pycache__', '.pytest_cache', '.venv', 'venv']);
-const AGENT_CONFIG = new Set(['.claude', '.codex', '.cursor', '.gemini', '.opencode', 'opencode.json', 'opencode.jsonc', '.mcp.json']);
+const AGENT_CONFIG = new Set([
+  '.claude', '.codex', '.cursor', '.gemini', '.opencode', 'opencode.json', 'opencode.jsonc', '.mcp.json',
+  'claude.md', 'agents.md', 'gemini.md', '.cursorrules', 'copilot-instructions.md',
+]);
 const SENSITIVE = [
   /^\.env(\..+)?$/, /\.(pem|key|pfx|p12|jks|keystore)$/, /^id_(rsa|dsa|ecdsa|ed25519)/,
   /^\.(npmrc|pypirc|netrc|envrc|git-credentials|htpasswd)$/, /^credentials(\.json)?$/,

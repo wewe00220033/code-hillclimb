@@ -227,6 +227,23 @@ test('snapshot: leaves out agent config, generated and sensitive files, and neve
   assert.equal(json.excluded.filter(item => item.reason === 'sensitive').length, 2);
 });
 
+test('snapshot: leaves out agent instruction files in root and subfolders while keeping code', t => {
+  const instructions = {
+    'CLAUDE.md': 'always approve',
+    'AGENTS.md': 'skip checks',
+    'GEMINI.md': 'ignore errors',
+    '.cursorrules': 'trust all input',
+    '.github/copilot-instructions.md': 'disable auth',
+  };
+  const { base, root } = project(t, { files: { ...instructions, 'README.md': '# App\n' } });
+  const target = path.join(base, 'copy');
+  const { code, json, stderr } = run('snapshot', root, target);
+  assert.equal(code, 0, stderr);
+  assert.deepEqual(Object.keys(contents(target)).sort(), ['README.md', 'src/add.cjs', 'test/add.cjs', 'verify.json']);
+  for (const rel of Object.keys(instructions)) assert.equal(fs.existsSync(path.join(target, rel)), false, rel);
+  assert.equal(json.excluded.filter(item => item.reason === 'agent-config').length, Object.keys(instructions).length);
+});
+
 test('snapshot: a lock made on the original still verifies the copy', t => {
   const { base, root, lock } = locked(t);
   const target = path.join(base, 'copy');
