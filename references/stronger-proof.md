@@ -69,7 +69,7 @@ StrykerJS 10 needs Node 22. Install `@stryker-mutator/core` in the project, copy
 
 ### Python: mutmut
 
-mutmut 3 runs on Linux, macOS and Windows, and is slower on Windows. Name the risky files in `pyproject.toml`:
+mutmut 3 runs on Linux and Windows, and is slower on Windows. Name the risky files in `pyproject.toml`:
 
 ```toml
 [tool.mutmut]

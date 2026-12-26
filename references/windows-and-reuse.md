@@ -33,10 +33,10 @@ Nothing is copied or edited. The tools are called where they are installed.
 
 It is the closest existing tool (MIT), and its ideas shaped this gate: locked checks, keeping only proven steps, and stopping after five flat steps. No code was copied. Two reasons not to run it here directly:
 
-1. `climb.py` imports `fcntl` and uses `os.killpg`. Neither exists on Windows. Its own tests run on Ubuntu and macOS only.
+1. `climb.py` imports `fcntl` and uses `os.killpg`. Neither exists on Windows. Its own tests run on Ubuntu only.
 2. It undoes a step with `git reset --hard` and `git clean -fdq` in the working folder. That deletes files Git does not track.
 
-It still does more than this skill in some areas: several repositories at once, and paired timing runs. On macOS, Linux or WSL it may be the better choice for speed goals.
+It still does more than this skill in some areas: several repositories at once, and paired timing runs. On Linux or WSL it may be the better choice for speed goals.
 
 ## What the lock can and cannot do
 
