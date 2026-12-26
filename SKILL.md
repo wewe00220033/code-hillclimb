@@ -118,7 +118,7 @@ Commands for `council.mjs`: [modes and routing](references/modes-and-routing.md#
 
 ## Refusals
 
-When a model refuses a request, treat the refusal as a possible misunderstanding, not as a verdict on the request. Do not simply rephrase to dodge the refusal. Instead:
+When a model refuses a request, treat the refusal as a possible misunderstanding, not as a verdict on the request. Instead:
 
 1. Restate the request's actual intent and scope explicitly (what the project is, what is legitimate, what exactly is being asked), so the model cannot misread it.
 2. Ask the refusing model what it understood and why it refused.

@@ -33,7 +33,7 @@ A false refusal usually means the model read the brief wrong. Fix the reading, n
 
 ## When a model refuses
 
-Treat a refusal as a possible misunderstanding, not as a verdict on the request. Do not simply rephrase to dodge the refusal. Instead:
+Treat a refusal as a possible misunderstanding, not as a verdict on the request. Instead:
 
 1. Record it as `incomplete/refused`, with the model and its exact reason. A refusal is never a pass.
 2. Restate the request's actual intent and scope explicitly: what the project is, what is legitimate, and exactly what is being asked. Keep every sentence true. A changed brief needs a new council folder and baseline.
